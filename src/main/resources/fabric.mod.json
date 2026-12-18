@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "twizkit",
+	"version": "${version}",
+	"name": "TwizKit",
+	"description": "An all-in-one client mod: HUD tweaks, zoom, fullbright, food info, armor HUD, waypoints, recipe viewer, look-at info, sound manager, screenshots and more. Needs only Fabric Loader, so it works on new snapshots right away.",
+	"authors": [
+		"Twizxlxr"
+	],
+	"contact": {
+		"homepage": "https://github.com/Twizxlxr/twizkit",
+		"sources": "https://github.com/Twizxlxr/twizkit",
+		"issues": "https://github.com/Twizxlxr/twizkit/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/twizkit/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.nevin.twizkit.TwizKit"
+		],
+		"modmenu": [
+			"com.nevin.twizkit.compat.ModMenuCompat"
+		]
+	},
+	"mixins": [
+		"twizkit.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": ">=26.4-",
+		"java": ">=25"
+	}
+}

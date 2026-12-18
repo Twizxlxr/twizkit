@@ -1,0 +1,379 @@
+package com.nevin.twizkit.dev;
+
+import com.nevin.twizkit.TwizKit;
+import com.nevin.twizkit.config.ConfigManager;
+import com.nevin.twizkit.feature.DurabilityWatch;
+import com.nevin.twizkit.gui.ScreenSelfTest;
+import com.nevin.twizkit.gui.SettingsScreen;
+import com.nevin.twizkit.hud.HudEditorScreen;
+import com.nevin.twizkit.recipes.RecipeIndex;
+import com.nevin.twizkit.recipes.RecipeScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * Test runs only ("gradlew runAudit"): applies every hook, runs the screen tests, then makes a
+ * throwaway flat world and checks the in-world features for real before quitting.
+ */
+public final class AuditRunner {
+	private static int ticks;
+	private static int stage;
+	private static int stageStart;
+	private static List<ItemStack> recipeItems;
+	private static int recipeItem;
+
+	private AuditRunner() {
+	}
+
+	private static void next(int newStage) {
+		stage = newStage;
+		stageStart = ticks;
+	}
+
+	private static int inStage() {
+		return ticks - stageStart;
+	}
+
+	public static void tick(Minecraft mc) {
+		ticks++;
+		try {
+			switch (stage) {
+				case 0 -> {
+					org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+					TwizKit.LOGGER.info("AUDIT PASSED: all hooks applied");
+					mc.options.pauseOnLostFocus = false;
+					ScreenSelfTest.run();
+					mc.gui.setScreen(new HudEditorScreen(null));
+					next(1);
+				}
+				case 1 -> {
+					if (inStage() == 30) {
+						mc.gui.setScreen(new SettingsScreen(null));
+					} else if (inStage() == 60) {
+						createWorld(mc);
+						next(2);
+					}
+				}
+				case 2 -> {
+					// wait for the world to load
+					if (mc.level != null && mc.player != null && mc.gui.screen() == null) {
+						if (inStage() > 20) {
+							next(3);
+						}
+					} else {
+						stageStart = ticks;
+						if (ticks > 2400) {
+							TwizKit.LOGGER.error("SELFTEST world did not load -> FAIL");
+							mc.stop();
+						}
+					}
+				}
+				case 3 -> {
+					recipes(mc);
+					spriteCheck(mc);
+					mc.player.connection.sendCommand("give @s minecraft:diamond_sword");
+					mc.player.connection.sendCommand("give @s minecraft:diamond_pickaxe[damage=1555]");
+					mc.player.connection.sendCommand("gamemode survival");
+					next(4);
+				}
+				case 4 -> {
+					if (inStage() == 20) {
+						slotLockAndDurability(mc);
+					} else if (inStage() == 40) {
+						mc.gui.setScreen(new InventoryScreen(mc.player));
+					} else if (inStage() == 70) {
+						shot(mc, "inventory_list");
+					} else if (inStage() == 80) {
+						recipeItem = 0;
+						next(5);
+					}
+				}
+				case 5 -> {
+					// show every test recipe screen for a moment so each layout is drawn
+					if (inStage() % 15 == 12 && recipeItem > 0) {
+						shot(mc, "recipe_" + recipeItem);
+					}
+					if (inStage() % 15 == 0) {
+						if (recipeItem >= recipeItems.size()) {
+							mc.gui.setScreen(null);
+							scene = 0;
+							next(10);
+						} else {
+							mc.gui.setScreen(new RecipeScreen(null, recipeItems.get(recipeItem++)));
+						}
+					}
+				}
+				case 6 -> {
+					if (inStage() == 5) {
+						TwizKit.LOGGER.info("AUDIT SCREENS DRAWN");
+						mc.stop();
+					}
+				}
+				case 10 -> lookAtScenes(mc);
+				default -> {
+				}
+			}
+		} catch (Throwable t) {
+			TwizKit.LOGGER.error("SELFTEST stage {} crashed -> FAIL", stage, t);
+			mc.stop();
+		}
+	}
+
+	/** Saves a screenshot to run/screenshots/audit/ for checking layouts by eye. */
+	private static void shot(Minecraft mc, String name) {
+		java.io.File folder = new java.io.File(mc.gameDirectory, "screenshots/audit");
+		folder.mkdirs();
+		net.minecraft.client.Screenshot.grab(folder, name + ".png", mc.gameRenderer.mainRenderTarget(), 1, message -> {
+		});
+	}
+
+	/** Every mod sprite must be in the GUI atlas (a missing one shows as a purple-black checker). */
+	private static void spriteCheck(Minecraft mc) {
+		var atlas = mc.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.GUI);
+		StringBuilder report = new StringBuilder();
+		boolean ok = true;
+		for (String name : List.of("minecraft:hud/crosshair", "hud/target_crosshair", "hud/warning", "hud/lock")) {
+			var id = name.contains(":") ? net.minecraft.resources.Identifier.parse(name) : net.minecraft.resources.Identifier.fromNamespaceAndPath(TwizKit.ID, name);
+			var sprite = atlas.getSprite(id);
+			boolean missing = sprite.contents().name().getPath().contains("missing");
+			ok &= !missing;
+			report.append(name).append(missing ? "=MISSING " : "=ok ");
+		}
+		TwizKit.LOGGER.info("SELFTEST sprites {}-> {}", report, ok ? "PASS" : "FAIL");
+	}
+
+	private static int scene;
+	private static int baseX;
+	private static int baseY;
+	private static int baseZ;
+
+	/** Look-at panel: build a small scene in front of the player, look at it, screenshot it. */
+	private static void lookAtScenes(Minecraft mc) {
+		var c = mc.player.connection;
+		if (scene == 0 && inStage() == 1) {
+			baseX = mc.player.blockPosition().getX();
+			baseY = mc.player.blockPosition().getY();
+			baseZ = mc.player.blockPosition().getZ();
+		}
+		int t = inStage() - 1;
+		int sceneTick = t % 40;
+		scene = t / 40;
+		String x = Integer.toString(baseX);
+		String y0 = Integer.toString(baseY - 1);
+		String y = Integer.toString(baseY);
+		String y1 = Integer.toString(baseY + 1);
+		String z2 = Integer.toString(baseZ + 2);
+		String z3 = Integer.toString(baseZ + 3);
+		if (sceneTick == 0) {
+			c.sendCommand("kill @e[type=!player]");
+			c.sendCommand("fill " + (baseX - 2) + " " + y + " " + (baseZ + 1) + " " + (baseX + 2) + " " + (baseY + 3) + " " + (baseZ + 5) + " air");
+			c.sendCommand("fill " + (baseX - 2) + " " + y0 + " " + (baseZ + 1) + " " + (baseX + 2) + " " + y0 + " " + (baseZ + 5) + " stone");
+			String pitch = "0";
+			switch (scene) {
+				case 0 -> c.sendCommand("setblock " + x + " " + y1 + " " + z2 + " minecraft:iron_ore");
+				case 1 -> c.sendCommand("setblock " + x + " " + y1 + " " + z2 + " minecraft:beehive[honey_level=3]");
+				case 2 -> {
+					c.sendCommand("setblock " + x + " " + y0 + " " + z2 + " minecraft:farmland");
+					c.sendCommand("setblock " + x + " " + y + " " + z2 + " minecraft:wheat[age=7]");
+					pitch = "30";
+				}
+				case 3 -> c.sendCommand("summon minecraft:villager " + (baseX + 0.5) + " " + y + " " + (baseZ + 2.5) + " {NoAI:1b,VillagerData:{profession:\"minecraft:librarian\",level:3,type:\"minecraft:plains\"}}");
+				case 4 -> {
+					c.sendCommand("summon minecraft:horse " + (baseX + 0.5) + " " + y + " " + (baseZ + 3.5) + " {NoAI:1b,Tame:1b}");
+					pitch = "8";
+				}
+				case 5 -> {
+					ConfigManager.get().lookAt.fluids = true;
+					c.sendCommand("setblock " + x + " " + y1 + " " + z2 + " minecraft:water");
+				}
+				case 6 -> {
+					ConfigManager.get().lookAt.fluids = false;
+					ConfigManager.get().outline.mode = com.nevin.twizkit.config.ModConfig.OutlineMode.COLOR;
+					c.sendCommand("setblock " + x + " " + y1 + " " + z2 + " minecraft:gold_block");
+				}
+				case 7 -> {
+					ConfigManager.get().outline.mode = com.nevin.twizkit.config.ModConfig.OutlineMode.VERSATILE;
+					c.sendCommand("setblock " + x + " " + y1 + " " + z2 + " minecraft:obsidian");
+				}
+				case 8 -> {
+					ConfigManager.get().outline.mode = com.nevin.twizkit.config.ModConfig.OutlineMode.RAINBOW;
+					com.nevin.twizkit.feature.Waypoints.here().clear();
+					var home = com.nevin.twizkit.feature.Waypoints.create(mc);
+					home.name = "Base"; home.symbol = "B"; home.x = baseX; home.y = baseY; home.z = baseZ + 14;
+					com.nevin.twizkit.feature.Waypoints.add(home);
+					var mine = com.nevin.twizkit.feature.Waypoints.create(mc);
+					mine.name = "Mine"; mine.symbol = "M"; mine.color = 0xFFFDD835; mine.x = baseX + 8; mine.y = baseY; mine.z = baseZ + 30;
+					com.nevin.twizkit.feature.Waypoints.add(mine);
+				}
+				case 9 -> c.sendCommand("kill @s");
+				case 10 -> {
+					long deaths = com.nevin.twizkit.feature.Waypoints.here().stream().filter(w -> w.death).count();
+					TwizKit.LOGGER.info("SELFTEST death waypoint count={} -> {}", deaths, deaths == 1 ? "PASS" : "FAIL");
+					if (mc.player.isDeadOrDying()) {
+						mc.player.respawn();
+					}
+				}
+				case 11 -> mc.gui.setScreen(new com.nevin.twizkit.gui.WaypointListScreen(null));
+				case 13 -> mc.gui.setScreen(new com.nevin.twizkit.gui.WaypointEditScreen(null, com.nevin.twizkit.feature.Waypoints.create(mc), true));
+				case 14 -> {
+					mc.gui.setScreen(null);
+					ConfigManager.get().screenshots.autoCopy = false; // do not touch the real clipboard in tests
+					net.minecraft.client.Screenshot.grab(mc, false);
+				}
+				case 15 -> {
+					mc.gui.setScreen(new com.nevin.twizkit.gui.ScreenshotGalleryScreen(null));
+					try {
+						var first = com.nevin.twizkit.feature.Screenshots.list().getFirst();
+						var crop = com.nevin.twizkit.feature.Screenshots.saveCrop(first, 100, 50, 200, 120);
+						try (var in = java.nio.file.Files.newInputStream(crop); var img = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+							TwizKit.LOGGER.info("SELFTEST crop {} is {}x{} -> {}", crop.getFileName(), img.getWidth(), img.getHeight(),
+									img.getWidth() == 200 && img.getHeight() == 120 ? "PASS" : "FAIL");
+						}
+						java.nio.file.Files.delete(crop);
+					} catch (Exception e) {
+						TwizKit.LOGGER.error("SELFTEST crop crashed -> FAIL", e);
+					}
+				}
+				case 16 -> mc.gui.setScreen(new com.nevin.twizkit.gui.ScreenshotViewerScreen(null, com.nevin.twizkit.feature.Screenshots.list(), 0));
+				case 17 -> {
+					mc.gui.setScreen(null);
+					c.sendCommand("difficulty easy");
+					c.sendCommand("effect give @s minecraft:hunger 3 255");
+					c.sendCommand("damage @s 7");
+					c.sendCommand("give @s minecraft:golden_apple 2");
+				}
+				case 18 -> {
+					for (int i = 0; i < 9; i++) {
+						if (mc.player.getInventory().getItem(i).is(Items.GOLDEN_APPLE)) {
+							mc.player.getInventory().setSelectedSlot(i);
+						}
+					}
+					var fd = mc.player.getFoodData();
+					TwizKit.LOGGER.info("SELFTEST food state hunger={} saturation={} health={} holdingBread={}", fd.getFoodLevel(), fd.getSaturationLevel(),
+							mc.player.getHealth(), mc.player.getMainHandItem().is(Items.GOLDEN_APPLE));
+				}
+				case 12 -> {
+					com.nevin.twizkit.gui.SettingsScreen.presetSearch("creeper");
+					mc.gui.setScreen(new com.nevin.twizkit.gui.SettingsScreen(null));
+				}
+				default -> {
+					ConfigManager.get().lookAt.fluids = false;
+					com.nevin.twizkit.gui.SettingsScreen.presetSearch("");
+					ConfigManager.get().outline.mode = com.nevin.twizkit.config.ModConfig.OutlineMode.RAINBOW;
+					TwizKit.LOGGER.info("AUDIT SCREENS DRAWN");
+					mc.stop();
+					return;
+				}
+			}
+			if (scene < 9) c.sendCommand("tp @s " + (baseX + 0.5) + " " + y + " " + (baseZ + 0.5) + " 0 " + pitch);
+			for (int i = 0; i < 9; i++) {
+				if (mc.player.getInventory().getItem(i).is(Items.DIAMOND_SWORD)) {
+					mc.player.getInventory().setSelectedSlot(i);
+				}
+			}
+		} else if (sceneTick == 30) {
+			if (scene == 18) {
+				var fd = mc.player.getFoodData();
+				TwizKit.LOGGER.info("SELFTEST food at screenshot hunger={} saturation={} health={} held={}", fd.getFoodLevel(), fd.getSaturationLevel(),
+						mc.player.getHealth(), mc.player.getMainHandItem().getHoverName().getString());
+			}
+			var info = com.nevin.twizkit.feature.LookAtInfo.current(mc);
+			TwizKit.LOGGER.info("SELFTEST look-at scene {} -> {} {}", scene, info == null ? "nothing" : info.title().getString(),
+					info == null ? "" : info.lines().stream().map(l -> l instanceof com.nevin.twizkit.feature.LookAtInfo.Text tx ? tx.text().getString() : l.getClass().getSimpleName()).toList());
+			shot(mc, "look_" + scene);
+		}
+	}
+
+	private static void createWorld(Minecraft mc) throws IOException {
+		Path saves = mc.gameDirectory.toPath().resolve("saves");
+		if (Files.isDirectory(saves)) {
+			try (Stream<Path> old = Files.list(saves)) {
+				for (Path p : old.filter(p -> p.getFileName().toString().startsWith("twizkit-test")).toList()) {
+					try (Stream<Path> walk = Files.walk(p)) {
+						walk.sorted(Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+					}
+				}
+			}
+		}
+		LevelSettings settings = new LevelSettings("twizkit-test", GameType.CREATIVE,
+				new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
+		mc.createWorldOpenFlows().createFreshLevel("twizkit-test-" + System.currentTimeMillis(), settings,
+				new WorldOptions(1L, false, false), WorldPresets::createTestWorldDimensions, null);
+	}
+
+	private static void recipes(Minecraft mc) {
+		RecipeIndex.ensureLoaded(mc);
+		ItemStack swiftness = PotionContents.createItemStack(Items.POTION, Potions.SWIFTNESS);
+		recipeItems = List.of(
+				new ItemStack(Items.CRAFTING_TABLE),   // shaped
+				new ItemStack(Items.FIRE_CHARGE),      // shapeless
+				new ItemStack(Items.IRON_INGOT),       // furnace + blast furnace + crafting
+				new ItemStack(Items.STONE_BRICK_SLAB), // stonecutter + crafting
+				new ItemStack(Items.NETHERITE_SWORD),  // smithing
+				swiftness,                             // brewing
+				new ItemStack(Items.DIAMOND));         // no plain recipe except from blocks
+		StringBuilder report = new StringBuilder();
+		boolean ok = true;
+		for (ItemStack stack : recipeItems) {
+			var entries = RecipeIndex.recipesFor(stack);
+			report.append(stack.getHoverName().getString()).append('=').append(entries.size())
+					.append(entries.stream().map(RecipeIndex.Entry::type).distinct().toList()).append("  ");
+			ok &= !entries.isEmpty();
+		}
+		boolean brewingExact = RecipeIndex.recipesFor(swiftness).stream()
+				.allMatch(e -> e.results().stream().anyMatch(r -> ItemStack.isSameItemSameComponents(r, swiftness)));
+		TwizKit.LOGGER.info("SELFTEST recipes {} brewingExact={} -> {}", report, brewingExact, ok && brewingExact ? "PASS" : "FAIL");
+	}
+
+	private static void slotLockAndDurability(Minecraft mc) {
+		var inv = mc.player.getInventory();
+		int swordSlot = -1;
+		int pickSlot = -1;
+		for (int i = 0; i < 9; i++) {
+			if (inv.getItem(i).is(Items.DIAMOND_SWORD)) {
+				swordSlot = i;
+			}
+			if (inv.getItem(i).is(Items.DIAMOND_PICKAXE)) {
+				pickSlot = i;
+			}
+		}
+		if (swordSlot < 0 || pickSlot < 0) {
+			TwizKit.LOGGER.error("SELFTEST give did not arrive (sword {}, pickaxe {}) -> FAIL", swordSlot, pickSlot);
+			return;
+		}
+		// slot lock: Q on a locked selected slot must not drop the sword
+		String here = com.nevin.twizkit.feature.SlotLock.context();
+		ConfigManager.get().slotLocks.put(here, new java.util.ArrayList<>(List.of(swordSlot)));
+		inv.setSelectedSlot(swordSlot);
+		mc.gameMode.dropItem(mc.player, true);
+		boolean kept = inv.getItem(swordSlot).is(Items.DIAMOND_SWORD);
+		ConfigManager.get().slotLocks.remove(here);
+		TwizKit.LOGGER.info("SELFTEST slot lock in world context={} swordKeptAfterQ={} -> {}", here, kept, kept ? "PASS" : "FAIL");
+
+		// durability: 6 left on a diamond pickaxe is below the stop line of 10
+		inv.setSelectedSlot(pickSlot);
+		boolean stopped = DurabilityWatch.blocks(mc.player, InteractionHand.MAIN_HAND);
+		inv.setSelectedSlot(swordSlot);
+		boolean swordFree = !DurabilityWatch.blocks(mc.player, InteractionHand.MAIN_HAND);
+		TwizKit.LOGGER.info("SELFTEST durability stop pickaxeStopped={} healthySwordAllowed={} survival={} -> {}", stopped, swordFree,
+				!mc.player.isCreative(), stopped && swordFree ? "PASS" : "FAIL");
+	}
+}

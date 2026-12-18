@@ -1,0 +1,53 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+repositories {
+	maven { url = "https://maven.terraformersmc.com/releases/" }
+}
+
+version = project.version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+// Only Fabric Loader is needed at runtime, so the mod works on a new snapshot
+// before Fabric API catches up. Mod Menu is optional: compiled against, never required.
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	compileOnly "com.terraformersmc:modmenu:22.0.0-rc.2"
+}
+
+loom {
+	runs {
+		// "gradlew runAudit" starts a test game, applies every hook, and quits.
+		audit {
+			client()
+			name = "Audit"
+			vmArg "-Dtwizkit.audit=true"
+			programArgs "--graphicsBackend", "opengl"
+		}
+	}
+}
+
+processResources {
+	def props = ["version": project.version]
+	inputs.properties props
+
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

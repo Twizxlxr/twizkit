@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": "TwizKit",
+    "pack_format": 104,
+    "supported_formats": [16, 9999],
+    "min_format": [16],
+    "max_format": [9999]
+  }
+}

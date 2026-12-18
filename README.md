@@ -1,0 +1,104 @@
+# TwizKit
+
+An all-in-one client-side Fabric mod. It bundles the features of about fifteen popular mods into one jar that needs **only Fabric Loader**: no Fabric API and no other libraries. That means it can be updated to a new snapshot the day it comes out.
+
+Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Options). Every feature can be turned off.
+
+## Features
+
+**Visuals**
+- Fullbright toggle that also works with shader packs
+- Remove the Warden's darkness effect
+- Fog controls: terrain, water, lava, powder snow and blindness fog
+- FOV slider past 110
+- Block outline colours: rainbow, a fixed colour or the versatile mode, with and without shaders
+- Lower fire, shield and totem in first person, and turn off the pumpkin and Elder Guardian overlays
+
+**HUD**
+- Info overlay: coordinates, nether/overworld coordinates, direction, FPS, ping, biome, light, speed, chunk, world time and clock
+- Armor HUD with durability
+- Crosshair indicator that shows when you're aiming at a mob
+- Move the boss bars, effect icons and subtitles, and drag everything where you want it with the HUD editor
+
+**Food** (works like AppleSkin)
+- Saturation and exhaustion on the hunger bar
+- Preview of hunger and health gained from the food you're holding
+- Food values in tooltips and on the F3 screen
+- Uses your resource pack's AppleSkin textures if it has them
+
+**Tools and inventory**
+- Durability guard: stops you using a diamond or netherite tool or weapon that's about to break (hold Left Alt to override)
+- Slot lock: lock items so they can't be dropped or moved (press N over a slot)
+- Recipe viewer: search any item and see how to craft, smelt, smith or brew it (vanilla recipes)
+
+**World**
+- Look-at info: what block or mob you're looking at, with extra details
+- Waypoints with in-world markers, plus an automatic death waypoint
+- Zoom with smooth scrolling and a second zoom level
+
+**Sound**
+- A volume slider for every mob and world sound group, with search
+
+**Screenshots**
+- F2 preview card with copy to clipboard, a gallery, a viewer and cropping
+
+## Default keys
+
+All keys can be changed under TwizKit in Controls.
+
+| Key | Action |
+| --- | --- |
+| J | Open settings |
+| Right Ctrl | Fullbright |
+| C | Zoom |
+| F6 | Second zoom level |
+| N | Lock or unlock the slot under the mouse |
+| Left Alt | Override the durability guard |
+| B | Add a waypoint |
+| U | Waypoint list |
+| F7 | Screenshot gallery |
+| Left Shift | More look-at details |
+| Numpad 2 | Look at fluids |
+
+## Install
+
+Requires Minecraft 26.4.1 or newer and Fabric Loader 0.20.1 or newer. Put the jar in your `mods` folder. Mod Menu is optional.
+
+Settings are saved in `config/twizkit.json` and waypoints in `config/twizkit-waypoints.json`.
+
+## Building
+
+Needs JDK 25 or newer.
+
+```
+gradlew build
+```
+
+The jar is in `build/libs`. To update to a new version of Minecraft, change `minecraft_version` in `gradle.properties` and build again.
+
+`gradlew runAudit` starts a test game that checks every hook applies, runs the self-tests, builds a test world, takes screenshots of each feature to `run/screenshots/audit` and quits.
+
+## Thanks
+
+TwizKit's code is written from scratch, but many of its features are modelled on these mods. Go and support them:
+
+- [AppleSkin](https://modrinth.com/mod/appleskin): food and saturation display (its logic is ported, as it's public domain)
+- [Euphoria Patches](https://modrinth.com/mod/euphoria-patches): rainbow block outline colours
+- [Crosshair Indicator](https://modrinth.com/mod/crosshair-indicator): the crosshair indicator (CC0)
+- [Bactromod](https://modrinth.com/mod/bactromod): overlay and effect tweaks
+- [Full Brightness Toggle](https://modrinth.com/mod/fullbrightness-toggle): fullbright
+- [FOV Unbound](https://modrinth.com/mod/fov-unbound): FOV slider
+- [Zoomify](https://modrinth.com/mod/zoomify): zoom
+- [uku's Armor HUD](https://modrinth.com/mod/ukus-armor-hud): armor HUD and durability warning
+- [JEI](https://modrinth.com/mod/jei): recipe viewer
+- [Jade](https://modrinth.com/mod/jade): look-at info
+- [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap): waypoints
+- [Essential](https://modrinth.com/mod/essential): screenshot system
+- [Vanilla Tweaks](https://vanillatweaks.net): sound groups
+- [Sodium](https://modrinth.com/mod/sodium): settings screen style
+
+Not affiliated with any of these mods, Mojang or Microsoft.
+
+## License
+
+MIT

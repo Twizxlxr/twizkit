@@ -1,0 +1,19 @@
+{
+	"key.category.twizkit.main": "TwizKit",
+	"key.twizkit.settings": "Open Settings",
+	"key.twizkit.fullbright": "Toggle Fullbright",
+	"key.twizkit.zoom": "Zoom",
+	"key.twizkit.zoom_toggle": "Zoom (Toggle)",
+	"key.twizkit.second_zoom": "Second Zoom",
+	"key.twizkit.hud_editor": "Edit HUD Layout",
+	"key.twizkit.armor_hud_toggle": "Toggle Armor HUD",
+	"key.twizkit.durability_override": "Use Nearly Broken Tool (Hold)",
+	"key.twizkit.slot_lock": "Lock / Unlock Hovered Slot",
+	"key.twizkit.screenshots": "Screenshot Gallery",
+	"key.twizkit.waypoint_add": "New Waypoint",
+	"key.twizkit.waypoint_list": "Waypoint List",
+	"key.twizkit.look_details": "Look-at Info: Show More (Hold)",
+	"key.twizkit.look_fluids": "Look-at Info: Toggle Fluids",
+	"key.twizkit.look_toggle": "Look-at Info: Toggle",
+	"twizkit.options_button": "TwizKit..."
+}

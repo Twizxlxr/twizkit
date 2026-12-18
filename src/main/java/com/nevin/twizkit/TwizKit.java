@@ -1,0 +1,67 @@
+package com.nevin.twizkit;
+
+import com.nevin.twizkit.config.ConfigManager;
+import com.nevin.twizkit.feature.Fullbright;
+import com.nevin.twizkit.feature.Zoom;
+import com.nevin.twizkit.gui.SettingsScreen;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.Minecraft;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class TwizKit implements ClientModInitializer {
+	public static final String ID = "twizkit";
+	public static final Logger LOGGER = LoggerFactory.getLogger("TwizKit");
+
+	@Override
+	public void onInitializeClient() {
+		ConfigManager.get();
+		Keybinds.init();
+		LOGGER.info("Loaded");
+	}
+
+	/** Runs at the end of every client tick (from MinecraftMixin). */
+
+	public static void onEndTick(Minecraft mc) {
+		if (System.getProperty("twizkit.audit") != null) {
+			com.nevin.twizkit.dev.AuditRunner.tick(mc);
+		}
+		while (Keybinds.FULLBRIGHT.consumeClick()) {
+			Fullbright.toggle(mc);
+		}
+		Zoom.tick(mc);
+		Fullbright.tick(mc);
+		com.nevin.twizkit.hud.InfoOverlay.tick(mc);
+		com.nevin.twizkit.feature.DurabilityWatch.tick(mc);
+		com.nevin.twizkit.feature.FoodInfo.tick(mc);
+		com.nevin.twizkit.feature.LookAtInfo.tick(mc);
+		com.nevin.twizkit.feature.Waypoints.tick(mc);
+		com.nevin.twizkit.feature.Screenshots.tick(mc);
+		while (Keybinds.WAYPOINT_ADD.consumeClick()) {
+			if (mc.gui.screen() == null && mc.player != null) {
+				mc.gui.setScreen(new com.nevin.twizkit.gui.WaypointEditScreen(null, com.nevin.twizkit.feature.Waypoints.create(mc), true));
+			}
+		}
+		while (Keybinds.WAYPOINT_LIST.consumeClick()) {
+			if (mc.gui.screen() == null && mc.player != null) {
+				mc.gui.setScreen(new com.nevin.twizkit.gui.WaypointListScreen(null));
+			}
+		}
+		while (Keybinds.ARMOR_HUD_TOGGLE.consumeClick()) {
+			var armor = com.nevin.twizkit.config.ConfigManager.get().armorHud;
+			armor.enabled = !armor.enabled;
+			com.nevin.twizkit.config.ConfigManager.save();
+			mc.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal("Armor HUD: " + (armor.enabled ? "On" : "Off")), false);
+		}
+		while (Keybinds.HUD_EDITOR.consumeClick()) {
+			if (mc.gui.screen() == null) {
+				mc.gui.setScreen(new com.nevin.twizkit.hud.HudEditorScreen(null));
+			}
+		}
+		while (Keybinds.OPEN_SETTINGS.consumeClick()) {
+			if (mc.gui.screen() == null) {
+				mc.gui.setScreen(new SettingsScreen(null));
+			}
+		}
+	}
+}
