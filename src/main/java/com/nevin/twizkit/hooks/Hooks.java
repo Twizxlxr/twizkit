@@ -70,6 +70,12 @@ public final class Hooks {
 			Map.entry("SlotWidgetMixin", "Slot lock padlock"),
 			Map.entry("SlotWrapperAccessor", "Slot lock in creative"),
 			Map.entry("SoundEngineMixin", "Sound volume sliders"),
+			Map.entry("LoadingOverlayMixin", "Calm startup screen"),
+			Map.entry("LevelLoadingScreenMixin", "Calm joining screen"),
+			Map.entry("JoiningScreensMixin", "Calm message screens"),
+			Map.entry("ConnectScreenMixin", "Calm connecting screen"),
+			Map.entry("JoinMultiplayerScreenMixin", "Live server status"),
+			Map.entry("ServerSelectionListAccessor", "Live server status"),
 			Map.entry("SubtitleOverlayMixin", "Moving subtitles"));
 
 	private static final Set<String> failedTicks = new LinkedHashSet<>();

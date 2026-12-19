@@ -288,6 +288,26 @@ public final class Pages {
 								new ColorPreviewOption("Preview", "The colour you have picked (before brightness and opacity).",
 										c -> (c.outline.red << 16) | (c.outline.green << 8) | c.outline.blue)),
 
+				new Page("Loading & Servers", true)
+						.group("Loading Screens",
+								new BoolOption("Calm Startup Screen", "A dark screen with a thin progress bar instead of the Mojang logo, when the game starts and when resource packs reload.",
+										c -> c.loading.startup, (c, v) -> c.loading.startup = v),
+								new BoolOption("Calm Joining Screens", "The same calm look while connecting to a server, loading a world and saving.",
+										c -> c.loading.joining, (c, v) -> c.loading.joining = v),
+								new BoolOption("Keep Portal Screens", "Keep the nether and end portal animations when changing dimension.",
+										c -> c.loading.keepPortals, (c, v) -> c.loading.keepPortals = v))
+						.group("Server List",
+								new BoolOption("Live Server Status", "The multiplayer list checks servers again by itself, so you don't have to press Refresh after a restart.",
+										c -> c.serverList.autoRefresh, (c, v) -> c.serverList.autoRefresh = v),
+								SliderOption.ofInt("Check Offline Servers Every", "How often a server that's down is checked again.",
+										3, 60, 1, v -> SliderOption.plain(v) + "s", c -> c.serverList.offlineSeconds, (c, v) -> c.serverList.offlineSeconds = v),
+								SliderOption.ofInt("Check Online Servers Every", "How often player counts and pings of online servers are updated.",
+										10, 300, 5, v -> SliderOption.plain(v) + "s", c -> c.serverList.onlineSeconds, (c, v) -> c.serverList.onlineSeconds = v),
+								new BoolOption("Online Alert", "A pop-up when a server that was down comes back online.",
+										c -> c.serverList.alert, (c, v) -> c.serverList.alert = v),
+								new BoolOption("Alert Sound", "A ding with the online alert, so you hear it while tabbed out.",
+										c -> c.serverList.alertSound, (c, v) -> c.serverList.alertSound = v)),
+
 				new Page("Screenshots", true)
 						.group(null,
 								new ButtonOption("Screenshot Gallery", "Browse, copy, crop and delete your screenshots. Key: F7 (rebindable).",

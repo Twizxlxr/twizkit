@@ -36,6 +36,11 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 - Waypoints with in-world markers, plus an automatic death waypoint
 - Zoom with smooth scrolling and a second zoom level
 
+**Loading and servers**
+- Calm dark loading screens with a thin progress bar instead of the Mojang logo, for startup, resource pack reloads, joining servers and loading worlds
+- Live server list: offline servers are checked again every few seconds, so you don't have to press Refresh after a restart
+- A pop-up and a ding when a server comes back online
+
 **Sound**
 - A volume slider for every mob and world sound group, with search
 

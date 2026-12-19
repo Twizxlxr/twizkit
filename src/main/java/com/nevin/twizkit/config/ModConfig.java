@@ -27,6 +27,8 @@ public class ModConfig {
 	public WaypointSettings waypoints = new WaypointSettings();
 	public ScreenshotSettings screenshots = new ScreenshotSettings();
 	public Info info = new Info();
+	public LoadingScreens loading = new LoadingScreens();
+	public ServerListSettings serverList = new ServerListSettings();
 	/** Where each movable HUD piece sits, by id. Missing ids use their default spot. */
 	public Map<String, HudPos> hudPositions = new LinkedHashMap<>();
 	/** Locked inventory slots per server or world: key -> inventory slot numbers. */
@@ -412,6 +414,23 @@ public class ModConfig {
 		public boolean hideInScreens = true;
 		public int scalePercent = 100;
 		public int backgroundOpacity = 75;
+	}
+
+	public static class LoadingScreens {
+		/** Calm screen instead of the Mojang logo at startup and when resource packs reload. */
+		public boolean startup = true;
+		/** Calm screens while connecting to a server or loading a world. */
+		public boolean joining = true;
+		/** Keep the nether and end portal animations when changing dimension. */
+		public boolean keepPortals = true;
+	}
+
+	public static class ServerListSettings {
+		public boolean autoRefresh = true;
+		public int offlineSeconds = 5;
+		public int onlineSeconds = 30;
+		public boolean alert = true;
+		public boolean alertSound = true;
 	}
 
 	public static class Misc {

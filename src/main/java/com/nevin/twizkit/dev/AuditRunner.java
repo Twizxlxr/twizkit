@@ -86,6 +86,9 @@ public final class AuditRunner {
 						}
 					} else {
 						stageStart = ticks;
+						if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen && ++loadingTicks == 15) {
+							shot(mc, "loading_world");
+						}
 						if (ticks > 2400) {
 							TwizKit.LOGGER.error("SELFTEST world did not load -> FAIL");
 							mc.stop();
@@ -276,6 +279,31 @@ public final class AuditRunner {
 					TwizKit.LOGGER.info("SELFTEST food state hunger={} saturation={} health={} holdingBread={}", fd.getFoodLevel(), fd.getSaturationLevel(),
 							mc.player.getHealth(), mc.player.getMainHandItem().is(Items.GOLDEN_APPLE));
 				}
+				case 19 -> {
+					var servers = new net.minecraft.client.multiplayer.ServerList(mc);
+					servers.load();
+					if (servers.get(TEST_SERVER) == null) {
+						servers.add(new net.minecraft.client.multiplayer.ServerData("TwizKit Test Server", TEST_SERVER, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+						servers.save();
+					}
+					mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null));
+				}
+				case 20, 21, 25, 28 -> {
+				}
+				case 22 -> TwizKit.LOGGER.info("SELFTEST server list while offline: {} rechecks={} -> {}", serverState(mc), com.nevin.twizkit.feature.ServerStatusWatch.rechecks,
+						com.nevin.twizkit.feature.ServerStatusWatch.rechecks > 0 && com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced == null ? "PASS" : "FAIL");
+				case 23 -> {
+					// the world is paused while a menu is open, so open it to LAN with no menu up
+					mc.gui.setScreen(null);
+					c.sendCommand("publish false 25599");
+				}
+				case 24 -> mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null));
+				case 26 -> TwizKit.LOGGER.info("SELFTEST server online alert: {} state={} -> {}", com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced, serverState(mc),
+						com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced != null ? "PASS" : "FAIL");
+				case 27 -> {
+					mc.gui.setScreen(null);
+					mc.reloadResourcePacks();
+				}
 				case 12 -> {
 					com.nevin.twizkit.gui.SettingsScreen.presetSearch("creeper");
 					mc.gui.setScreen(new com.nevin.twizkit.gui.SettingsScreen(null));
@@ -306,6 +334,22 @@ public final class AuditRunner {
 					info == null ? "" : info.lines().stream().map(l -> l instanceof com.nevin.twizkit.feature.LookAtInfo.Text tx ? tx.text().getString() : l.getClass().getSimpleName()).toList());
 			shot(mc, "look_" + scene);
 		}
+	}
+
+	private static final String TEST_SERVER = "127.0.0.1:25599";
+
+	private static int loadingTicks;
+
+	private static String serverState(Minecraft mc) {
+		if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) {
+			var list = ((com.nevin.twizkit.mixin.JoinMultiplayerScreenAccessor) mc.gui.screen()).twizkit$list();
+			for (var entry : ((com.nevin.twizkit.mixin.ServerSelectionListAccessor) list).twizkit$onlineServers()) {
+				if (TEST_SERVER.equals(entry.getServerData().ip)) {
+					return entry.getServerData().state().name();
+				}
+			}
+		}
+		return "no list";
 	}
 
 	private static void createWorld(Minecraft mc) throws IOException {
