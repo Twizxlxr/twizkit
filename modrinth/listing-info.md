@@ -9,7 +9,7 @@
 
 **Description:** paste `description.md`.
 
-**Icon:** `icon.png` (512×512, from the mod).
+**Icon:** `icon.png` (512×512, the same icon the mod uses; redraw it with `make-icon.ps1`).
 
 **Categories:** Utility, Food, Social
 **Additional categories (tags):** none needed
@@ -35,13 +35,13 @@ Upload the images in `gallery/`, in order. Suggested titles:
 Set `01_hud.png` as the featured image.
 
 ## First version
-**Version number:** 1.5.1+26.4.1
-**Version title:** TwizKit 1.5.1
+**Version number:** 1.5.2+26.4.1
+**Version title:** TwizKit 1.5.2
 **Release channel:** Release
 **Loaders:** Fabric
 **Game versions:** 26.4.1
 **Dependencies:** none (Mod Menu is optional; you can add it as "optional")
-**File:** `twizkit-1.5.1+26.4.1.jar`
+**File:** `twizkit-1.5.2+26.4.1.jar`
 
 **Changelog:**
 > First release on Modrinth. For Minecraft 26.4.1 with Fabric Loader 0.20.1 or newer. No Fabric API needed.
