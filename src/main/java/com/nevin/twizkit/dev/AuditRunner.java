@@ -354,6 +354,8 @@ public final class AuditRunner {
 				}
 				case 39 -> {
 					var f = ConfigManager.get().formatter;
+					f.letters = com.nevin.twizkit.feature.TextFormat.Letters.NORMAL;
+					f.font = com.nevin.twizkit.feature.TextFormat.Fonts.NORMAL;
 					f.gradient = true;
 					f.colors = new java.util.ArrayList<>(java.util.List.of(0x00FFCC, 0x3D7BFF));
 					f.bold = true;
@@ -372,6 +374,17 @@ public final class AuditRunner {
 						TwizKit.LOGGER.info("SELFTEST formatter insert: \"{}\" -> {}", input, input.equals(tags) ? "PASS" : "FAIL");
 					}
 					ConfigManager.get().formatter.bold = false;
+				}
+				case 41 -> {
+					var f = new com.nevin.twizkit.config.ModConfig.FormatterSettings();
+					f.gradient = false;
+					f.solidColor = 0xFFFFFF;
+					f.font = com.nevin.twizkit.feature.TextFormat.Fonts.UNIFORM;
+					f.letters = com.nevin.twizkit.feature.TextFormat.Letters.BOLD;
+					String tags = com.nevin.twizkit.feature.TextFormat.toTags("Ab1", f);
+					TwizKit.LOGGER.info("SELFTEST formatter font and letters: {} -> {}", tags,
+							tags.equals("<font:minecraft:uniform><color:#FFFFFF>\uD835\uDC00\uD835\uDC1B\uD835\uDFCF</color></font>") ? "PASS" : "FAIL");
+					mc.gui.setScreen(new FontSampleScreen());
 				}
 				case 12 -> {
 					com.nevin.twizkit.gui.SettingsScreen.presetSearch("creeper");

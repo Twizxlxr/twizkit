@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class TextFormatterScreen extends Screen {
 	private static final int PANEL_W = 316;
-	private static final int PANEL_H = 262;
+	private static final int PANEL_H = 282;
 	private static final int BG = 0xF0121419;
 	private static final int BOX = 0xFF1E2128;
 	private static final int BOX_HOVER = 0xFF2A2E37;
@@ -115,7 +115,7 @@ public class TextFormatterScreen extends Screen {
 		textBox.setValue(oldText);
 		textBox.setHint(Component.literal("Type your text here").withColor(DIM));
 		addRenderableWidget(textBox);
-		hexBox = new EditBox(font, left + 124, top + 128, 60, 14, Component.literal("Hex colour"));
+		hexBox = new EditBox(font, left + 124, top + 148, 60, 14, Component.literal("Hex colour"));
 		hexBox.setMaxLength(7);
 		hexBox.setResponder(text -> {
 			int rgb = TextFormat.parseHex(text);
@@ -182,11 +182,30 @@ public class TextFormatterScreen extends Screen {
 			selected = Math.min(selected, stops().size() - 1);
 			loadPicker();
 		});
-		button(g, mx, my, left + PANEL_W - 10 - font.width("ᴀʙᴄ Small Caps") - 8, sy, "ᴀʙᴄ Small Caps", false,
-				() -> textBox.setValue(TextFormat.smallCaps(textBox.getValue())));
+
+		// font (needs the server to allow the font tag) and fancy letters (work everywhere)
+		int fy = top + 88;
+		g.text(font, Component.literal("Font"), left + 10, fy + 3, DIM);
+		int fx = left + 40;
+		for (TextFormat.Fonts option : TextFormat.Fonts.values()) {
+			int before = fx;
+			fx = button(g, mx, my, fx, fy, option.label, f.font == option, () -> f.font = option);
+			if (option != TextFormat.Fonts.NORMAL && mx >= before && mx < fx - 3 && my >= fy && my < fy + 14) {
+				g.setTooltipForNextFrame(Component.literal("Minecraft's " + option.label + " font. Others only see it if the server allows the font tag." + (option == TextFormat.Fonts.GALACTIC ? " It has no numbers." : "")), realMouseX, realMouseY);
+			}
+		}
+		TextFormat.Letters letters = f.letters == null ? TextFormat.Letters.NORMAL : f.letters;
+		int lx = left + PANEL_W - 10 - 74;
+		button(g, mx, my, lx, sy, "<", false, () -> f.letters = TextFormat.Letters.values()[(letters.ordinal() + TextFormat.Letters.values().length - 1) % TextFormat.Letters.values().length]);
+		g.fill(lx + 15, sy, lx + 59, sy + 14, letters == TextFormat.Letters.NORMAL ? BOX : ON);
+		g.centeredText(font, Component.literal(letters.sample), lx + 37, sy + 3, TEXT);
+		button(g, mx, my, lx + 62, sy, ">", false, () -> f.letters = TextFormat.Letters.values()[(letters.ordinal() + 1) % TextFormat.Letters.values().length]);
+		if (mx >= lx && mx < lx + 74 && my >= sy && my < sy + 14) {
+			g.setTooltipForNextFrame(Component.literal("Letters: " + letters.label + ". Fancy letters show for everyone. Click the arrows to change."), realMouseX, realMouseY);
+		}
 
 		// colour stops
-		int cy = top + 88;
+		int cy = top + 108;
 		g.text(font, Component.literal(f.gradient ? "Colours" : "Colour"), left + 10, cy + 3, DIM);
 		int cx = left + 54;
 		if (f.gradient) {
@@ -225,7 +244,7 @@ public class TextFormatterScreen extends Screen {
 
 		// colour picker: saturation/brightness square and hue bar
 		int qx = left + 10;
-		int qy = top + 108;
+		int qy = top + 128;
 		int qw = 104;
 		int qh = 52;
 		for (int x = 0; x < qw; x += 2) {
@@ -248,11 +267,11 @@ public class TextFormatterScreen extends Screen {
 		g.fill(hx - 1, hy - 1, hx + 2, hy + 8, 0xFFFFFFFF);
 
 		// hex, palette and presets to the right of the picker
-		g.text(font, Component.literal("Hex"), left + 124, top + 117, DIM);
-		swatch(g, left + 190, top + 128, 14, selectedColor(), false, () -> {
+		g.text(font, Component.literal("Hex"), left + 124, top + 137, DIM);
+		swatch(g, left + 190, top + 148, 14, selectedColor(), false, () -> {
 		});
 		int px = left + 124;
-		int pyy = top + 148;
+		int pyy = top + 168;
 		for (int i = 0; i < TextFormat.PALETTE.length; i++) {
 			int rgb = TextFormat.PALETTE[i];
 			swatch(g, px + (i % 8) * 12, pyy + (i / 8) * 12, 10, rgb, false, () -> {
@@ -260,11 +279,11 @@ public class TextFormatterScreen extends Screen {
 				loadPicker();
 			});
 		}
-		g.text(font, Component.literal("Presets"), left + 226, top + 108, DIM);
+		g.text(font, Component.literal("Presets"), left + 226, top + 128, DIM);
 		for (int i = 0; i < TextFormat.PRESETS.size(); i++) {
 			TextFormat.Preset preset = TextFormat.PRESETS.get(i);
 			int bx = left + 226 + (i % 2) * 42;
-			int by = top + 120 + (i / 2) * 12;
+			int by = top + 140 + (i / 2) * 12;
 			for (int x = 0; x < 38; x++) {
 				g.fill(bx + x, by, bx + x + 1, by + 9, 0xFF000000 | TextFormat.colorAt(preset.colors(), x / 37F));
 			}
@@ -280,7 +299,7 @@ public class TextFormatterScreen extends Screen {
 		}
 
 		// symbols
-		int symY = top + 180;
+		int symY = top + 200;
 		g.text(font, Component.literal("Symbols"), left + 10, symY, DIM);
 		int perRow = 18;
 		for (int i = 0; i < TextFormat.SYMBOLS.size(); i++) {
@@ -379,7 +398,7 @@ public class TextFormatterScreen extends Screen {
 
 	private boolean pickAt(double mx, double my) {
 		int qx = left + 10;
-		int qy = top + 108;
+		int qy = top + 128;
 		if (dragging == 1) {
 			sat = (float) Math.clamp((mx - qx) / 103.0, 0, 1);
 			val = 1 - (float) Math.clamp((my - qy) / 51.0, 0, 1);
@@ -399,7 +418,7 @@ public class TextFormatterScreen extends Screen {
 			double mx = event.x();
 			double my = event.y();
 			int qx = left + 10;
-			int qy = top + 108;
+			int qy = top + 128;
 			if (mx >= qx && mx < qx + 104 && my >= qy && my < qy + 52) {
 				dragging = 1;
 				return pickAt(mx, my);

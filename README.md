@@ -44,7 +44,7 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 **Chat**
 - Timestamps, repeated messages stacked as (x3), up to 5000 messages of history, and chat kept when you leave a server
 - Search chat with the Find button or Ctrl+F, and right-click a message to copy it
-- Text formatter (Aa button): solid colours or gradients of up to 8 colours, a colour picker, presets, bold/italic/underline/strikethrough/magic, symbols and small caps, output in the server's tag format
+- Text formatter (Aa button): solid colours or gradients of up to 8 colours, a colour picker, presets, bold/italic/underline/strikethrough/magic, fancy letters (small caps, circled, fullwidth, bold serif, script, fraktur, double-struck, monospace), Minecraft's fonts (Uniform, Galactic, Illager) and symbols, output in the server's tag format
 
 **Sound**
 - A volume slider for every mob and world sound group, with search

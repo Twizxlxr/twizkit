@@ -460,6 +460,8 @@ public class ModConfig {
 		public boolean underlined = false;
 		public boolean strikethrough = false;
 		public boolean obfuscated = false;
+		public com.nevin.twizkit.feature.TextFormat.Letters letters = com.nevin.twizkit.feature.TextFormat.Letters.NORMAL;
+		public com.nevin.twizkit.feature.TextFormat.Fonts font = com.nevin.twizkit.feature.TextFormat.Fonts.NORMAL;
 	}
 
 	public static class Misc {
