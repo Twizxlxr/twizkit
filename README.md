@@ -41,6 +41,11 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 - Live server list: servers are re-checked quietly every few seconds (no flicker), so you don't have to press Refresh after a restart
 - A pop-up and a ding when a server comes back online
 
+**Chat**
+- Timestamps, repeated messages stacked as (x3), up to 5000 messages of history, and chat kept when you leave a server
+- Search chat with the Find button or Ctrl+F, and right-click a message to copy it
+- Text formatter (Aa button): solid colours or gradients of up to 8 colours, a colour picker, presets, bold/italic/underline/strikethrough/magic, symbols and small caps, output in the server's tag format
+
 **Sound**
 - A volume slider for every mob and world sound group, with search
 
@@ -62,6 +67,7 @@ All keys can be changed under TwizKit in Controls.
 | B | Add a waypoint |
 | U | Waypoint list |
 | F7 | Screenshot gallery |
+| Ctrl+F (in chat) | Search chat |
 | Left Shift | More look-at details |
 | Numpad 2 | Look at fluids |
 

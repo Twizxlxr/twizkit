@@ -134,4 +134,14 @@ public abstract class HudMixin {
 			this.extractSpyglassOverlay(graphics, Zoom.spyglassOverlayScale());
 		}
 	}
+
+	/** Keep chat when leaving a server or world, with a divider line. */
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "onDisconnected", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;clearMessages(Z)V"))
+	private void twizkit$keepChat(net.minecraft.client.gui.components.ChatComponent chat, boolean history, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+		if (com.nevin.twizkit.config.ConfigManager.get().chat.keepOnLeave) {
+			chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("\u2500\u2500\u2500\u2500\u2500  Left  \u2500\u2500\u2500\u2500\u2500").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+		} else {
+			original.call(chat, history);
+		}
+	}
 }

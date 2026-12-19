@@ -141,6 +141,10 @@ public final class AuditRunner {
 					// the last screens: a message screen, then "Connecting" to an address that never answers
 					if (inStage() == 5) {
 						mc.disconnectFromWorld(net.minecraft.network.chat.Component.literal("Test finished"));
+					} else if (inStage() == 20) {
+						long kept = ((com.nevin.twizkit.feature.ChatAccess) mc.gui.hud.getChat()).twizkit$messages().stream()
+								.filter(m -> m.content().getString().contains("hello world")).count();
+						TwizKit.LOGGER.info("SELFTEST chat kept after leaving: {} -> {}", kept, kept == 1 ? "PASS" : "FAIL");
 					} else if (inStage() == 30) {
 						mc.gui.setScreen(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.literal("Saving world")));
 					} else if (inStage() == 50) {
@@ -318,6 +322,56 @@ public final class AuditRunner {
 				case 32 -> {
 					mc.gui.setScreen(null);
 					mc.reloadResourcePacks();
+				}
+				case 36 -> {
+					mc.gui.setScreen(null);
+					var chat = mc.gui.hud.getChat();
+					for (int i = 0; i < 3; i++) {
+						chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("hello world"));
+					}
+					chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("Twizxlxr: diamonds at 100 64 -20"));
+					var messages = ((com.nevin.twizkit.feature.ChatAccess) chat).twizkit$messages();
+					long hellos = messages.stream().filter(m -> m.content().getString().contains("hello world")).count();
+					String stacked = messages.get(1).content().getString();
+					TwizKit.LOGGER.info("SELFTEST chat stack and time: hellos={} line=\"{}\" -> {}", hellos, stacked,
+							hellos == 1 && stacked.endsWith("hello world (x3)") && stacked.matches("\\[\\d{2}:\\d{2}\\] .*") ? "PASS" : "FAIL");
+					mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
+				}
+				case 37 -> {
+					try {
+						mc.gui.screen().getClass().getMethod("twizkit$openSearch", String.class).invoke(mc.gui.screen(), "diamonds");
+					} catch (ReflectiveOperationException e) {
+						TwizKit.LOGGER.error("SELFTEST chat search box -> FAIL", e);
+					}
+					int lines = ((com.nevin.twizkit.feature.ChatAccess) mc.gui.hud.getChat()).twizkit$visibleLines();
+					TwizKit.LOGGER.info("SELFTEST chat search: visible lines={} -> {}", lines, lines == 1 ? "PASS" : "FAIL");
+				}
+				case 38 -> {
+					int h = mc.getWindow().getGuiScaledHeight();
+					var message = ((com.nevin.twizkit.feature.ChatAccess) mc.gui.hud.getChat()).twizkit$messageAt(10, h - 44);
+					String copied = message == null ? "nothing" : com.nevin.twizkit.feature.ChatTweaks.original(message).getString();
+					TwizKit.LOGGER.info("SELFTEST chat copy finds: \"{}\" -> {}", copied, copied.equals("Twizxlxr: diamonds at 100 64 -20") ? "PASS" : "FAIL");
+				}
+				case 39 -> {
+					var f = ConfigManager.get().formatter;
+					f.gradient = true;
+					f.colors = new java.util.ArrayList<>(java.util.List.of(0x00FFCC, 0x3D7BFF));
+					f.bold = true;
+					var formatter = new com.nevin.twizkit.gui.TextFormatterScreen(mc.gui.screen());
+					mc.gui.setScreen(formatter);
+					formatter.setText("Twizxlxr");
+					TwizKit.LOGGER.info("SELFTEST formatter tags: {} -> {}", formatter.tags(),
+							formatter.tags().equals("<bold><gradient:#00FFCC:#3D7BFF>Twizxlxr</gradient></bold>") ? "PASS" : "FAIL");
+				}
+				case 40 -> {
+					if (mc.gui.screen() instanceof com.nevin.twizkit.gui.TextFormatterScreen formatter) {
+						String tags = formatter.tags();
+						formatter.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0, false));
+						String input = mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen chatScreen
+								? ((com.nevin.twizkit.mixin.ChatScreenAccessor) chatScreen).twizkit$input().getValue() : "no chat";
+						TwizKit.LOGGER.info("SELFTEST formatter insert: \"{}\" -> {}", input, input.equals(tags) ? "PASS" : "FAIL");
+					}
+					ConfigManager.get().formatter.bold = false;
 				}
 				case 12 -> {
 					com.nevin.twizkit.gui.SettingsScreen.presetSearch("creeper");

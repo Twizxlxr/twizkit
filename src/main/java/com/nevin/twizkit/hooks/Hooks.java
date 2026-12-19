@@ -78,6 +78,9 @@ public final class Hooks {
 			Map.entry("JoinMultiplayerScreenMixin", "Live server status"),
 			Map.entry("ServerSelectionListAccessor", "Live server status"),
 			Map.entry("OnlineServerEntryInvoker", "Live server status"),
+			Map.entry("ChatComponentMixin", "Chat tweaks (timestamps, stacking, history, search)"),
+			Map.entry("ChatScreenMixin", "Chat buttons (search, copy, text formatter)"),
+			Map.entry("ChatScreenAccessor", "Chat search"),
 			Map.entry("SubtitleOverlayMixin", "Moving subtitles"));
 
 	private static final Set<String> failedTicks = new LinkedHashSet<>();

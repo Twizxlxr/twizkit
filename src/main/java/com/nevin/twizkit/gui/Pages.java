@@ -288,6 +288,28 @@ public final class Pages {
 								new ColorPreviewOption("Preview", "The colour you have picked (before brightness and opacity).",
 										c -> (c.outline.red << 16) | (c.outline.green << 8) | c.outline.blue)),
 
+				new Page("Chat", true)
+						.group(null,
+								new BoolOption("Timestamps", "Shows the time before each chat message.",
+										c -> c.chat.timestamps, (c, v) -> c.chat.timestamps = v),
+								new BoolOption("24-Hour Time", "Off: 12-hour time with AM/PM.",
+										c -> c.chat.timestamps24h, (c, v) -> c.chat.timestamps24h = v),
+								new BoolOption("Stack Repeated Messages", "The same message again shows as (x2), (x3)... instead of filling chat.",
+										c -> c.chat.stackRepeats, (c, v) -> c.chat.stackRepeats = v),
+								SliderOption.ofInt("Chat History", "How many messages chat keeps. Vanilla keeps 100.",
+										100, 5000, 100, SliderOption::plain, c -> c.chat.historySize, (c, v) -> c.chat.historySize = v),
+								new BoolOption("Keep Chat When Leaving", "Chat stays when you leave a server or world, with a divider line, instead of being wiped.",
+										c -> c.chat.keepOnLeave, (c, v) -> c.chat.keepOnLeave = v))
+						.group("Chat Box",
+								new BoolOption("Search", "A Find button in chat (or Ctrl+F) to search messages.",
+										c -> c.chat.search, (c, v) -> c.chat.search = v),
+								new BoolOption("Right-Click To Copy", "Right-click a message in chat to copy its text.",
+										c -> c.chat.copyOnRightClick, (c, v) -> c.chat.copyOnRightClick = v),
+								new BoolOption("Text Formatter Button", "The Aa button in chat that opens the text formatter.",
+										c -> c.chat.formatterButton, (c, v) -> c.chat.formatterButton = v),
+								new ButtonOption("Text Formatter", "Colours, gradients, styles and symbols for chat and /nick, in the server's tag format.",
+										"Open", () -> mc.gui.setScreen(new TextFormatterScreen(screen)))),
+
 				new Page("Loading & Servers", true)
 						.group("Loading Screens",
 								new BoolOption("Calm Startup Screen", "A dark screen with a thin progress bar instead of the Mojang logo, when the game starts and when resource packs reload.",

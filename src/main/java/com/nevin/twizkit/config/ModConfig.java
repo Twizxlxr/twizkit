@@ -29,6 +29,8 @@ public class ModConfig {
 	public Info info = new Info();
 	public LoadingScreens loading = new LoadingScreens();
 	public ServerListSettings serverList = new ServerListSettings();
+	public ChatSettings chat = new ChatSettings();
+	public FormatterSettings formatter = new FormatterSettings();
 	/** Where each movable HUD piece sits, by id. Missing ids use their default spot. */
 	public Map<String, HudPos> hudPositions = new LinkedHashMap<>();
 	/** Locked inventory slots per server or world: key -> inventory slot numbers. */
@@ -431,6 +433,33 @@ public class ModConfig {
 		public int onlineCheckSeconds = 5;
 		public boolean alert = true;
 		public boolean alertSound = true;
+	}
+
+	public static class ChatSettings {
+		public boolean timestamps = true;
+		public boolean timestamps24h = true;
+		public boolean stackRepeats = true;
+		/** Messages kept in chat (vanilla keeps 100). */
+		public int historySize = 1000;
+		/** Keep chat when leaving a server or world. */
+		public boolean keepOnLeave = true;
+		/** Right-click a message to copy it. */
+		public boolean copyOnRightClick = true;
+		/** Search box in chat (Ctrl+F or the Find button). */
+		public boolean search = true;
+		/** The Aa button in chat that opens the text formatter. */
+		public boolean formatterButton = true;
+	}
+
+	public static class FormatterSettings {
+		public boolean gradient = true;
+		public java.util.List<Integer> colors = new java.util.ArrayList<>(java.util.List.of(0x00FFCC, 0x3D7BFF));
+		public int solidColor = 0x55FFFF;
+		public boolean bold = false;
+		public boolean italic = false;
+		public boolean underlined = false;
+		public boolean strikethrough = false;
+		public boolean obfuscated = false;
 	}
 
 	public static class Misc {
