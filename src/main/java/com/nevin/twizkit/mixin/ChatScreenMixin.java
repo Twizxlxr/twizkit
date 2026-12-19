@@ -71,9 +71,8 @@ public abstract class ChatScreenMixin extends Screen {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void twizkit$addSearch(CallbackInfo ci) {
-		int[] buttons = this.twizkit$buttonX();
-		int right = buttons[0] >= 0 ? buttons[0] - 4 : this.width - 4;
-		this.twizkit$search = new EditBox(this.font, right - 140, this.twizkit$buttonsY() + 1, 140, 10, Component.literal("Search chat"));
+		// bottom left, just above the input: clear of the hotbar at any window size
+		this.twizkit$search = new EditBox(this.font, 6, this.twizkit$buttonsY() + 1, 140, 10, Component.literal("Search chat"));
 		this.twizkit$search.setMaxLength(60);
 		this.twizkit$search.setHint(Component.literal("Search chat...").withColor(0xFF777777));
 		this.twizkit$search.setValue(ChatTweaks.query());
@@ -108,7 +107,7 @@ public abstract class ChatScreenMixin extends Screen {
 				if (!ChatTweaks.query().isEmpty() && this.minecraft.gui.hud.getChat() instanceof ChatAccess chat) {
 					String found = chat.twizkit$visibleLines() == 0 ? "No results" : "";
 					if (!found.isEmpty()) {
-						g.text(this.font, Component.literal(found), this.twizkit$search.getX() - 6 - this.font.width(found), y + 2, 0xFFFF7777);
+						g.text(this.font, Component.literal(found), this.twizkit$search.getX() + this.twizkit$search.getWidth() + 6, y + 2, 0xFFFF7777);
 					}
 				}
 			}
@@ -120,7 +119,7 @@ public abstract class ChatScreenMixin extends Screen {
 			}
 		}
 		if (!this.twizkit$note.isEmpty() && System.currentTimeMillis() - this.twizkit$noteAt < 1500) {
-			g.text(this.font, Component.literal(this.twizkit$note), 4, y + 2, 0xFF7FD8A8);
+			g.text(this.font, Component.literal(this.twizkit$note), this.twizkit$searchOpen ? 160 : 4, y + 2, 0xFF7FD8A8);
 		}
 	}
 

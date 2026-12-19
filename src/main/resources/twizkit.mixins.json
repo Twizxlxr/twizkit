@@ -39,6 +39,7 @@
 		"MinecraftMixin",
 		"MobEffectFogEnvironmentMixin",
 		"MobEffectInstanceMixin",
+		"MouseHandlerAccessor",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
 		"OptionInstanceAccessor",

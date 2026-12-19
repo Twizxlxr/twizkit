@@ -30,6 +30,13 @@ loom {
 			vmArg "-Dtwizkit.audit=true"
 			programArgs "--graphicsBackend", "opengl"
 		}
+		// "gradlew runShowcase": clean screenshots of each feature for the Modrinth page.
+		showcase {
+			client()
+			name = "Showcase"
+			vmArg "-Dtwizkit.showcase=true"
+			programArgs "--graphicsBackend", "opengl", "--width", "1600", "--height", "900"
+		}
 	}
 }
 

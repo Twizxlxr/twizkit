@@ -72,6 +72,15 @@ public class SettingsScreen extends Screen {
 		this.allOptions = Pages.allOptions(pages);
 		this.edited = ConfigManager.copy(ConfigManager.get());
 		this.pageIndex = Math.min(lastPage, pages.size() - 1);
+		if (pendingPage != null) {
+			for (int i = 0; i < pages.size(); i++) {
+				if (pages.get(i).name.equals(pendingPage)) {
+					this.pageIndex = i;
+					lastPage = i;
+				}
+			}
+			pendingPage = null;
+		}
 	}
 
 	@Override
@@ -116,6 +125,13 @@ public class SettingsScreen extends Screen {
 	}
 
 	/** Test runs only: start the next settings screen with a search typed in. */
+	/** Open on the page with this name next time (for screenshots). */
+	public static void presetPage(String name) {
+		pendingPage = name;
+	}
+
+	private static String pendingPage;
+
 	public static void presetSearch(String text) {
 		query = text;
 	}

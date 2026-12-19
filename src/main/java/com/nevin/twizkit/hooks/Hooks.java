@@ -75,6 +75,7 @@ public final class Hooks {
 			Map.entry("JoiningScreensMixin", "Calm message screens"),
 			Map.entry("ConnectScreenMixin", "Calm connecting screen"),
 			Map.entry("ConnectScreenAccessor", "Test run only"),
+			Map.entry("MouseHandlerAccessor", "Test run only"),
 			Map.entry("JoinMultiplayerScreenMixin", "Live server status"),
 			Map.entry("ServerSelectionListAccessor", "Live server status"),
 			Map.entry("OnlineServerEntryInvoker", "Live server status"),
