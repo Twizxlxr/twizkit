@@ -427,8 +427,8 @@ public class ModConfig {
 
 	public static class ServerListSettings {
 		public boolean autoRefresh = true;
-		public int offlineSeconds = 5;
-		public int onlineSeconds = 30;
+		public int offlineCheckSeconds = 3;
+		public int onlineCheckSeconds = 5;
 		public boolean alert = true;
 		public boolean alertSound = true;
 	}

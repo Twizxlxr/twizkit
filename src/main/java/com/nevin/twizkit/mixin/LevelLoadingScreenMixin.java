@@ -34,7 +34,7 @@ public abstract class LevelLoadingScreenMixin {
 	private void twizkit$calmBackground(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (this.twizkit$calm()) {
 			ci.cancel();
-			CalmLoading.background(graphics, 1.0F);
+			CalmLoading.background(graphics, 1.0F, CalmLoading.Theme.WORLD);
 		}
 	}
 
@@ -43,7 +43,7 @@ public abstract class LevelLoadingScreenMixin {
 		if (this.twizkit$calm()) {
 			ci.cancel();
 			Component text = Minecraft.getInstance().getSingleplayerServer() != null ? LOADING : JOINING;
-			CalmLoading.status(graphics, text, this.loadTracker.hasProgress() ? this.smoothedProgress : -1, 1.0F);
+			CalmLoading.status(graphics, CalmLoading.Theme.WORLD, text, this.loadTracker.hasProgress() ? this.smoothedProgress : -1, 1.0F);
 		}
 	}
 }

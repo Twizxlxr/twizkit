@@ -15,7 +15,7 @@ public abstract class JoiningScreensMixin {
 	private void twizkit$calmBackground(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (CalmLoading.joining()) {
 			ci.cancel();
-			CalmLoading.background(graphics, 1.0F);
+			CalmLoading.background(graphics, 1.0F, CalmLoading.Theme.MESSAGE);
 		}
 	}
 }

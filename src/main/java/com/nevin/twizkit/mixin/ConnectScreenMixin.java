@@ -18,11 +18,27 @@ public abstract class ConnectScreenMixin {
 		Object self = this;
 		if ((self instanceof ConnectScreen || self instanceof ProgressScreen) && CalmLoading.joining()) {
 			ci.cancel();
-			CalmLoading.background(graphics, 1.0F);
 			if (self instanceof ConnectScreen) {
-				// a gentle "working on it" bar under the status text
-				CalmLoading.bar(graphics, graphics.guiWidth() / 2, graphics.guiHeight() / 2 - 34, -1, 1.0F);
+				// vanilla writes the status text at the middle minus 50: pulse above it, bar and tip below
+				int cx = graphics.guiWidth() / 2;
+				int cy = graphics.guiHeight() / 2;
+				CalmLoading.background(graphics, 1.0F, CalmLoading.Theme.CONNECT);
+				CalmLoading.pulse(graphics, cx, cy - 76, 1.0F, CalmLoading.Theme.CONNECT);
+				CalmLoading.bar(graphics, cx, cy - 34, -1, 1.0F, CalmLoading.Theme.CONNECT);
+				CalmLoading.tip(graphics, 1.0F);
+			} else {
+				CalmLoading.background(graphics, 1.0F, CalmLoading.Theme.MESSAGE);
 			}
+		}
+	}
+
+	/** "Saving world" and other message screens: draw the message the calm way instead of in a black box. */
+	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+	private void twizkit$calmMessage(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		Object self = this;
+		if (self instanceof net.minecraft.client.gui.screens.GenericMessageScreen && CalmLoading.joining()) {
+			ci.cancel();
+			CalmLoading.status(graphics, CalmLoading.Theme.MESSAGE, ((Screen) self).getTitle(), -1, 1.0F);
 		}
 	}
 }

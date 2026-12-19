@@ -37,8 +37,8 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 - Zoom with smooth scrolling and a second zoom level
 
 **Loading and servers**
-- Calm dark loading screens with a thin progress bar instead of the Mojang logo, for startup, resource pack reloads, joining servers and loading worlds
-- Live server list: offline servers are checked again every few seconds, so you don't have to press Refresh after a restart
+- Dark animated loading screens instead of the Mojang logo, each with its own look: a spinning ring at startup and on resource pack reloads, a signal pulse while connecting, little grass blocks building up while a world loads, with drifting particles, a progress bar and tips
+- Live server list: servers are re-checked quietly every few seconds (no flicker), so you don't have to press Refresh after a restart
 - A pop-up and a ding when a server comes back online
 
 **Sound**

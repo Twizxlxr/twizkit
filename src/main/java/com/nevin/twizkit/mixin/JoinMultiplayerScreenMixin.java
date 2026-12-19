@@ -20,7 +20,7 @@ public abstract class JoinMultiplayerScreenMixin {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void twizkit$liveStatus(CallbackInfo ci) {
 		if (this.serverSelectionList != null && Hooks.isOk("ServerSelectionListAccessor")) {
-			ServerStatusWatch.tick(((ServerSelectionListAccessor) this.serverSelectionList).twizkit$onlineServers());
+			ServerStatusWatch.tick(((JoinMultiplayerScreen) (Object) this).getPinger(), ((ServerSelectionListAccessor) this.serverSelectionList).twizkit$onlineServers());
 		}
 	}
 }

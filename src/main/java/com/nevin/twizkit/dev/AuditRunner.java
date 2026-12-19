@@ -137,6 +137,23 @@ public final class AuditRunner {
 					}
 				}
 				case 10 -> lookAtScenes(mc);
+				case 7 -> {
+					// the last screens: a message screen, then "Connecting" to an address that never answers
+					if (inStage() == 5) {
+						mc.disconnectFromWorld(net.minecraft.network.chat.Component.literal("Test finished"));
+					} else if (inStage() == 30) {
+						mc.gui.setScreen(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.literal("Saving world")));
+					} else if (inStage() == 50) {
+						shot(mc, "saving");
+					} else if (inStage() == 60) {
+						mc.gui.setScreen(com.nevin.twizkit.mixin.ConnectScreenAccessor.twizkit$create(new net.minecraft.client.gui.screens.TitleScreen(), net.minecraft.network.chat.Component.literal("Test")));
+					} else if (inStage() == 100) {
+						shot(mc, "connecting");
+					} else if (inStage() == 105) {
+						TwizKit.LOGGER.info("AUDIT SCREENS DRAWN");
+						mc.stop();
+					}
+				}
 				default -> {
 				}
 			}
@@ -288,19 +305,17 @@ public final class AuditRunner {
 					}
 					mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null));
 				}
-				case 20, 21, 25, 28 -> {
+				case 20, 21, 24, 25, 28, 29, 30, 33, 34, 35 -> {
 				}
 				case 22 -> TwizKit.LOGGER.info("SELFTEST server list while offline: {} rechecks={} -> {}", serverState(mc), com.nevin.twizkit.feature.ServerStatusWatch.rechecks,
-						com.nevin.twizkit.feature.ServerStatusWatch.rechecks > 0 && com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced == null ? "PASS" : "FAIL");
-				case 23 -> {
-					// the world is paused while a menu is open, so open it to LAN with no menu up
-					mc.gui.setScreen(null);
-					c.sendCommand("publish false 25599");
-				}
-				case 24 -> mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null));
+						com.nevin.twizkit.feature.ServerStatusWatch.rechecks > 0 && com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced == null && "UNREACHABLE".equals(serverState(mc)) ? "PASS" : "FAIL");
+				// the server comes up while the list stays open: only the quiet re-check can notice
+				case 23 -> mc.getSingleplayerServer().publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, false, 25599);
 				case 26 -> TwizKit.LOGGER.info("SELFTEST server online alert: {} state={} -> {}", com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced, serverState(mc),
-						com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced != null ? "PASS" : "FAIL");
-				case 27 -> {
+						com.nevin.twizkit.feature.ServerStatusWatch.lastAnnounced != null && "SUCCESSFUL".equals(serverState(mc)) ? "PASS" : "FAIL");
+				case 27 -> mc.getSingleplayerServer().unpublishServer();
+				case 31 -> TwizKit.LOGGER.info("SELFTEST server went offline: state={} -> {}", serverState(mc), "UNREACHABLE".equals(serverState(mc)) ? "PASS" : "FAIL");
+				case 32 -> {
 					mc.gui.setScreen(null);
 					mc.reloadResourcePacks();
 				}
@@ -312,8 +327,7 @@ public final class AuditRunner {
 					ConfigManager.get().lookAt.fluids = false;
 					com.nevin.twizkit.gui.SettingsScreen.presetSearch("");
 					ConfigManager.get().outline.mode = com.nevin.twizkit.config.ModConfig.OutlineMode.RAINBOW;
-					TwizKit.LOGGER.info("AUDIT SCREENS DRAWN");
-					mc.stop();
+					next(7);
 					return;
 				}
 			}

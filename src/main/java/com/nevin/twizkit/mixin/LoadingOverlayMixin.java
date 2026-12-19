@@ -71,10 +71,11 @@ public abstract class LoadingOverlayMixin {
 		if (fadeOut >= 0 && fadeOut < 1.0F) {
 			contentAlpha *= 1.0F - fadeOut;
 		}
-		CalmLoading.background(graphics, backgroundAlpha);
+		CalmLoading.Theme theme = this.fadeIn ? CalmLoading.Theme.RELOAD : CalmLoading.Theme.STARTUP;
+		CalmLoading.background(graphics, backgroundAlpha, theme);
 		if (contentAlpha > 0.02F) {
 			// Fonts aren't ready during the first load, so text only shows on reloads.
-			CalmLoading.status(graphics, this.fadeIn ? RELOADING : null, this.currentProgress, contentAlpha);
+			CalmLoading.status(graphics, theme, this.fadeIn ? RELOADING : null, this.currentProgress, contentAlpha);
 		}
 	}
 }
