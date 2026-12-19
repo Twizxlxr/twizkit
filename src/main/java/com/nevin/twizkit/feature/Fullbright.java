@@ -81,6 +81,10 @@ public final class Fullbright {
 
 	@SuppressWarnings("unchecked")
 	private static void set(OptionInstance<Double> option, double value) {
+		if (!com.nevin.twizkit.hooks.Hooks.isOk("OptionInstanceAccessor")) {
+			option.set(Math.min(value, 1.0));
+			return;
+		}
 		((OptionInstanceAccessor) (Object) option).twizkit$setRawValue(value);
 	}
 }

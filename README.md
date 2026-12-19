@@ -74,9 +74,19 @@ Needs JDK 25 or newer.
 gradlew build
 ```
 
-The jar is in `build/libs`. To update to a new version of Minecraft, change `minecraft_version` in `gradle.properties` and build again.
+The jar is in `build/libs`, named with the Minecraft version it was built for.
 
 `gradlew runAudit` starts a test game that checks every hook applies, runs the self-tests, builds a test world, takes screenshots of each feature to `run/screenshots/audit` and quits.
+
+## Updating to a new snapshot
+
+```powershell
+.\update.ps1 -Install
+```
+
+This switches to the newest Minecraft version (or the one you name, like `.\update.ps1 26.5-snapshot-2`), updates Fabric Loader, builds, runs the full test and puts the jar in your Modrinth instance. Use `-Instance "Name"` for a different instance and `-SkipTest` to skip the test. If the build fails it lists the errors, and `.\update.ps1 <old version>` goes back.
+
+TwizKit is also built to survive a new version on its own. If Minecraft changes code that one of its hooks relies on, that feature switches itself off instead of crashing the game, and chat tells you which features are off. Everything else keeps working.
 
 ## Thanks
 

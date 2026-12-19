@@ -87,7 +87,7 @@ public final class FoodInfo {
 			return null;
 		}
 		ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-		return serverPlayer == null ? null : ((FoodDataAccessor) serverPlayer.getFoodData()).twizkit$exhaustion();
+		return serverPlayer == null || !com.nevin.twizkit.hooks.Hooks.isOk("FoodDataAccessor") ? null : ((FoodDataAccessor) serverPlayer.getFoodData()).twizkit$exhaustion();
 	}
 
 	/** AppleSkin's flash: brightness steps by 1/8 each tick between -0.5 and 1.5, shown clamped to 0..1. */

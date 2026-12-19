@@ -208,6 +208,9 @@ public final class ArmorHudElement extends HudElement {
 
 		Player player = player(mc);
 		Font font = mc.font;
+		if (!com.nevin.twizkit.hooks.Hooks.isOk("HudInvoker")) {
+			return;
+		}
 		HudInvoker hud = (HudInvoker) mc.gui.hud;
 		for (int i = 0; i < pieces.size(); i++) {
 			Piece piece = pieces.get(i);

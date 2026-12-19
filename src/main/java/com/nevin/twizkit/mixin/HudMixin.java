@@ -41,9 +41,9 @@ public abstract class HudMixin {
 	@Inject(method = "extractRenderState", at = @At("TAIL"))
 	private void twizkit$hudPieces(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (!((Hud) (Object) this).isHidden()) {
-			com.nevin.twizkit.hud.WaypointRenderer.render(graphics);
-			com.nevin.twizkit.hud.HudElements.renderHud(graphics);
-			com.nevin.twizkit.feature.Screenshots.renderCard(graphics, this.minecraft);
+			com.nevin.twizkit.hooks.Hooks.tick("Waypoint markers", () -> com.nevin.twizkit.hud.WaypointRenderer.render(graphics));
+			com.nevin.twizkit.hooks.Hooks.tick("HUD overlays", () -> com.nevin.twizkit.hud.HudElements.renderHud(graphics));
+			com.nevin.twizkit.hooks.Hooks.tick("Screenshot preview", () -> com.nevin.twizkit.feature.Screenshots.renderCard(graphics, this.minecraft));
 		}
 	}
 

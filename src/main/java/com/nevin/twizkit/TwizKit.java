@@ -4,6 +4,7 @@ import com.nevin.twizkit.config.ConfigManager;
 import com.nevin.twizkit.feature.Fullbright;
 import com.nevin.twizkit.feature.Zoom;
 import com.nevin.twizkit.gui.SettingsScreen;
+import com.nevin.twizkit.hooks.Hooks;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
@@ -29,14 +30,15 @@ public class TwizKit implements ClientModInitializer {
 		while (Keybinds.FULLBRIGHT.consumeClick()) {
 			Fullbright.toggle(mc);
 		}
-		Zoom.tick(mc);
-		Fullbright.tick(mc);
-		com.nevin.twizkit.hud.InfoOverlay.tick(mc);
-		com.nevin.twizkit.feature.DurabilityWatch.tick(mc);
-		com.nevin.twizkit.feature.FoodInfo.tick(mc);
-		com.nevin.twizkit.feature.LookAtInfo.tick(mc);
-		com.nevin.twizkit.feature.Waypoints.tick(mc);
-		com.nevin.twizkit.feature.Screenshots.tick(mc);
+		Hooks.reportIfNeeded(mc);
+		Hooks.tick("Zoom", () -> Zoom.tick(mc));
+		Hooks.tick("Fullbright", () -> Fullbright.tick(mc));
+		Hooks.tick("Info overlay", () -> com.nevin.twizkit.hud.InfoOverlay.tick(mc));
+		Hooks.tick("Durability guard", () -> com.nevin.twizkit.feature.DurabilityWatch.tick(mc));
+		Hooks.tick("Food preview", () -> com.nevin.twizkit.feature.FoodInfo.tick(mc));
+		Hooks.tick("Look-at info", () -> com.nevin.twizkit.feature.LookAtInfo.tick(mc));
+		Hooks.tick("Waypoints", () -> com.nevin.twizkit.feature.Waypoints.tick(mc));
+		Hooks.tick("Screenshots", () -> com.nevin.twizkit.feature.Screenshots.tick(mc));
 		while (Keybinds.WAYPOINT_ADD.consumeClick()) {
 			if (mc.gui.screen() == null && mc.player != null) {
 				mc.gui.setScreen(new com.nevin.twizkit.gui.WaypointEditScreen(null, com.nevin.twizkit.feature.Waypoints.create(mc), true));

@@ -58,7 +58,13 @@ public final class AuditRunner {
 			switch (stage) {
 				case 0 -> {
 					org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
-					TwizKit.LOGGER.info("AUDIT PASSED: all hooks applied");
+					var broken = com.nevin.twizkit.hooks.HookGuard.brokenAfterFullLoad();
+					if (broken.isEmpty()) {
+						TwizKit.LOGGER.info("AUDIT PASSED: all hooks applied");
+					} else {
+						broken.forEach((key, reason) -> TwizKit.LOGGER.error("AUDIT HOOK BROKEN {} ({}): {}", key, com.nevin.twizkit.hooks.Hooks.label(key), reason));
+						TwizKit.LOGGER.error("AUDIT FAILED: {} hooks did not attach", broken.size());
+					}
 					mc.options.pauseOnLostFocus = false;
 					ScreenSelfTest.run();
 					mc.gui.setScreen(new HudEditorScreen(null));
