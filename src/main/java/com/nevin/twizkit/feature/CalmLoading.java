@@ -67,7 +67,7 @@ public final class CalmLoading {
 	}
 
 	public static boolean joining() {
-		return ConfigManager.get().loading.joining;
+		return ConfigManager.get().loading.startup; // one setting for every loading screen
 	}
 
 	private static String key(KeyMapping mapping) {

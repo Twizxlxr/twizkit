@@ -71,6 +71,9 @@ public final class AuditRunner {
 					next(1);
 				}
 				case 1 -> {
+					if (inStage() == 20) {
+						shot(mc, "startup_screen");
+					}
 					if (inStage() == 30) {
 						mc.gui.setScreen(new SettingsScreen(null));
 					} else if (inStage() == 60) {
@@ -381,6 +384,16 @@ public final class AuditRunner {
 						TwizKit.LOGGER.info("SELFTEST formatter insert: \"{}\" -> {}", input, input.equals(tags) ? "PASS" : "FAIL");
 					}
 					ConfigManager.get().formatter.bold = false;
+				}
+				case 42 -> {
+					SettingsScreen.presetSearch("");
+					SettingsScreen.presetPage("Visuals");
+					mc.gui.setScreen(new SettingsScreen(null));
+				}
+				case 43 -> {
+					SettingsScreen.presetSearch("");
+					SettingsScreen.presetPage("HUD");
+					mc.gui.setScreen(new SettingsScreen(null));
 				}
 				case 41 -> {
 					var f = new com.nevin.twizkit.config.ModConfig.FormatterSettings();

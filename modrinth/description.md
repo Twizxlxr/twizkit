@@ -15,9 +15,9 @@ Open the settings with **J**, from Mod Menu, or with the TwizKit button in Optio
 ### 🎨 Visuals
 - **Fullbright** toggle that also works with shader packs
 - Remove the Warden's **darkness** effect
-- **Fog** controls: terrain, water, lava, powder snow and blindness fog
+- **Fog** controls: terrain, liquid and blindness fog
 - **FOV** slider past 110
-- **Block outline** colours: rainbow, a fixed colour or a versatile mode, with and without shaders
+- **Block outline**: rainbow, a colour of your choice or a versatile mode, with and without shaders
 - Lower **fire, shield and totem** in first person; turn off the pumpkin and Elder Guardian overlays
 
 ### 📊 HUD

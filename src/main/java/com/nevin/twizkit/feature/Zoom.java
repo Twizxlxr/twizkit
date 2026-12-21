@@ -97,7 +97,7 @@ public final class Zoom {
 			}
 		}
 
-		double mainValue = MAIN.update(active, seconds, c.zoomInSeconds, c.zoomOutSeconds, c.zoomInTransition, c.zoomOutTransition);
+		double mainValue = MAIN.update(active, seconds, c.smooth ? c.zoomInSeconds : 0, c.smooth ? c.zoomOutSeconds : 0, c.zoomInTransition, c.zoomOutTransition);
 		double secondValue = SECOND.update(secondOn, seconds, c.secondaryZoomInSeconds, c.secondaryZoomOutSeconds,
 				Transition.EASE_IN_OUT_SINE, Transition.EASE_IN_OUT_SINE);
 

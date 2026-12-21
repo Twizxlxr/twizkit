@@ -9,7 +9,7 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 **Visuals**
 - Fullbright toggle that also works with shader packs
 - Remove the Warden's darkness effect
-- Fog controls: terrain, water, lava, powder snow and blindness fog
+- Fog controls: terrain, liquid (water, lava, powder snow) and blindness fog
 - FOV slider past 110
 - Block outline colours: rainbow, a fixed colour or the versatile mode, with and without shaders
 - Lower fire, shield and totem in first person, and turn off the pumpkin and Elder Guardian overlays

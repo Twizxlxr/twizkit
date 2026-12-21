@@ -71,7 +71,7 @@ public final class FoodInfo {
 	public static Held heldFood(Player player) {
 		ItemStack stack = player.getMainHandItem();
 		FoodProperties food = stack.get(DataComponents.FOOD);
-		if (food == null && cfg().offhandFoodPreview) {
+		if (food == null && cfg().heldFoodPreview) {
 			stack = player.getOffhandItem();
 			food = stack.get(DataComponents.FOOD);
 		}
@@ -219,7 +219,7 @@ public final class FoodInfo {
 	// ---------------------------------------------------------------- hearts
 
 	public static void drawHealthPreview(GuiGraphicsExtractor g, Player player) {
-		if (!cfg().healthPreview) {
+		if (!cfg().heldFoodPreview) {
 			return;
 		}
 		Held held = heldFood(player);

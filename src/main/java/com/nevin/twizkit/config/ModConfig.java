@@ -42,17 +42,17 @@ public class ModConfig {
 
 	public static class Fov {
 		/** Lets the vanilla FOV slider go from 1 to 170 instead of 30 to 110. */
-		public boolean extendedRange = true;
+		public transient boolean extendedRange = true;
 	}
 
 	public static class Lighting {
 		/** Brightness the fullbright key sets, 1.0 = vanilla 100%, 15.0 = 1500%. */
-		public double fullbrightGamma = 15.0;
-		public boolean hideDarknessWhileFullbright = true;
+		public transient double fullbrightGamma = 15.0;
+		public transient boolean hideDarknessWhileFullbright = true;
 		/** 0 = fog keeps its normal colour, 1 = fully brightened. */
-		public double fogBrightnessWhileFullbright = 0.5;
+		public transient double fogBrightnessWhileFullbright = 1.0;
 		/** Whether the Night Vision effect brightens the screen. */
-		public boolean nightVisionEffect = false;
+		public transient boolean nightVisionEffect = false;
 		/** Warden Darkness never darkens your screen, with or without shaders. */
 		public boolean removeDarkness = true;
 		/** Remembered between sessions: whether fullbright was on. */
@@ -74,8 +74,8 @@ public class ModConfig {
 		public boolean pumpkinOverlay = false;
 		public boolean elderGuardianOverlay = true;
 		public int totemSizePercent = 100;
-		public boolean mapInBoat = true;
-		public boolean riptideShieldFix = true;
+		public transient boolean mapInBoat = true;
+		public transient boolean riptideShieldFix = true;
 		/** Item id -> first-person scale percent. */
 		public Map<String, Integer> itemScale = new LinkedHashMap<>();
 	}
@@ -136,29 +136,31 @@ public class ModConfig {
 
 	public static class Zoom {
 		public double initialZoom = 4.0;
-		public double zoomInSeconds = 1.0;
-		public double zoomOutSeconds = 0.5;
-		public Transition zoomInTransition = Transition.EASE_OUT_EXP;
-		public Transition zoomOutTransition = Transition.EASE_OUT_EXP;
+		/** Zoom glides in and out; off is instant. */
+		public boolean smooth = true;
+		public transient double zoomInSeconds = 1.0;
+		public transient double zoomOutSeconds = 0.5;
+		public transient Transition zoomInTransition = Transition.EASE_OUT_EXP;
+		public transient Transition zoomOutTransition = Transition.EASE_OUT_EXP;
 		/** Zoom the hand together with the world. */
-		public boolean affectHand = true;
-		public KeyBehaviour keyBehaviour = KeyBehaviour.HOLD;
+		public transient boolean affectHand = true;
+		public transient KeyBehaviour keyBehaviour = KeyBehaviour.HOLD;
 		public boolean scrollZoom = true;
-		public int scrollSteps = 10;
+		public transient int scrollSteps = 10;
 		/** Percent: 150 = each step zooms 1.5x further. */
-		public int zoomPerStepPercent = 150;
-		public int scrollSmoothness = 70;
-		public boolean rememberScrollSteps = false;
-		public int relativeSensitivity = 100;
-		public boolean relativeViewBobbing = true;
-		public boolean cinematicCamera = false;
-		public SpyglassBehaviour spyglassBehaviour = SpyglassBehaviour.COMBINE;
-		public Visibility spyglassOverlay = Visibility.HOLDING;
-		public SpyglassSound spyglassSound = SpyglassSound.WITH_OVERLAY;
-		public double secondaryZoomAmount = 4.0;
-		public double secondaryZoomInSeconds = 10.0;
-		public double secondaryZoomOutSeconds = 1.0;
-		public boolean secondaryHideHud = true;
+		public transient int zoomPerStepPercent = 150;
+		public transient int scrollSmoothness = 70;
+		public transient boolean rememberScrollSteps = false;
+		public transient int relativeSensitivity = 100;
+		public transient boolean relativeViewBobbing = true;
+		public transient boolean cinematicCamera = false;
+		public transient SpyglassBehaviour spyglassBehaviour = SpyglassBehaviour.COMBINE;
+		public transient Visibility spyglassOverlay = Visibility.HOLDING;
+		public transient SpyglassSound spyglassSound = SpyglassSound.WITH_OVERLAY;
+		public transient double secondaryZoomAmount = 4.0;
+		public transient double secondaryZoomInSeconds = 10.0;
+		public transient double secondaryZoomOutSeconds = 1.0;
+		public transient boolean secondaryHideHud = true;
 	}
 
 	public enum Anchor {
@@ -237,23 +239,23 @@ public class ModConfig {
 		public Side side = Side.LEFT;
 		public int offsetX = 0;
 		public int offsetY = 0;
-		public HudStyle style = HudStyle.HOTBAR;
-		public Orientation orientation = Orientation.HORIZONTAL;
-		public WhenShown shown = WhenShown.NOT_EMPTY;
-		public OffhandSlot offhandSlot = OffhandSlot.ADHERE;
+		public transient HudStyle style = HudStyle.HOTBAR;
+		public transient Orientation orientation = Orientation.HORIZONTAL;
+		public transient WhenShown shown = WhenShown.NOT_EMPTY;
+		public transient OffhandSlot offhandSlot = OffhandSlot.ADHERE;
 		public DurabilityDisplay durabilityDisplay = DurabilityDisplay.BAR;
-		public boolean offhandDurability = true;
-		public boolean mainHandDurability = false;
-		public boolean pushBossBars = true;
-		public boolean pushEffectIcons = true;
-		public boolean pushSubtitles = true;
-		public boolean reversed = false;
-		public boolean showIcons = true;
-		public boolean showWarning = true;
-		public boolean breakSound = true;
-		public int warnBelowDurability = 20;
-		public int warnBelowPercent = 10;
-		public int warningBob = 3;
+		public transient boolean offhandDurability = true;
+		public transient boolean mainHandDurability = false;
+		public transient boolean pushBossBars = true;
+		public transient boolean pushEffectIcons = true;
+		public transient boolean pushSubtitles = true;
+		public transient boolean reversed = false;
+		public transient boolean showIcons = true;
+		public transient boolean showWarning = true;
+		public transient boolean breakSound = true;
+		public transient int warnBelowDurability = 20;
+		public transient int warnBelowPercent = 10;
+		public transient int warningBob = 3;
 	}
 
 	public enum SaturationStyle {
@@ -280,49 +282,49 @@ public class ModConfig {
 	}
 
 	public static class Food {
-		public SaturationColor saturationColor = SaturationColor.AUTO;
-		public SaturationStyle saturationStyle = SaturationStyle.PACK_OR_TRACED;
+		public transient SaturationColor saturationColor = SaturationColor.AUTO;
+		public transient SaturationStyle saturationStyle = SaturationStyle.PACK_OR_TRACED;
 		public boolean tooltipValues = true;
-		public boolean tooltipValuesAlways = true;
+		public transient boolean tooltipValuesAlways = true;
 		public boolean saturationOverlay = true;
 		public boolean heldFoodPreview = true;
-		public boolean offhandFoodPreview = true;
+		public transient boolean offhandFoodPreview = true;
 		public boolean exhaustionUnderlay = true;
-		public boolean healthPreview = true;
-		public boolean debugInfo = true;
-		public boolean matchVanillaAnimations = true;
-		public int flashOpacityPercent = 65;
+		public transient boolean healthPreview = true;
+		public transient boolean debugInfo = true;
+		public transient boolean matchVanillaAnimations = true;
+		public transient int flashOpacityPercent = 65;
 	}
 
 	public static class Durability {
 		public boolean warningEnabled = true;
-		public boolean warningSound = true;
-		public int warnBelowDurability = 20;
-		public int warnBelowPercent = 10;
-		public int warningBob = 3;
+		public transient boolean warningSound = true;
+		public transient int warnBelowDurability = 20;
+		public transient int warnBelowPercent = 10;
+		public transient int warningBob = 3;
 		public boolean stopEnabled = true;
-		public int stopAtDurability = 10;
-		public boolean allowOverride = true;
+		public transient int stopAtDurability = 10;
+		public transient boolean allowOverride = true;
 	}
 
 	public static class SlotLock {
 		public boolean enabled = true;
-		public boolean showIcon = true;
+		public transient boolean showIcon = true;
 	}
 
 	public static class Recipes {
 		public boolean enabled = true;
-		public boolean searchTooltips = true;
-		public boolean onlyInventoryAndCrafting = true;
-		public int maxColumns = 9;
+		public transient boolean searchTooltips = true;
+		public transient boolean onlyInventoryAndCrafting = true;
+		public transient int maxColumns = 9;
 	}
 
 	public static class Info {
 		public boolean enabled = true;
-		public boolean background = true;
-		public boolean textShadow = true;
-		public int scalePercent = 100;
-		public boolean hideWithDebugScreen = true;
+		public transient boolean background = true;
+		public transient boolean textShadow = true;
+		public transient int scalePercent = 100;
+		public transient boolean hideWithDebugScreen = true;
 		public boolean coordinates = true;
 		public boolean otherDimension = false;
 		public boolean direction = true;
@@ -361,18 +363,18 @@ public class ModConfig {
 	public static class ScreenshotSettings {
 		public boolean autoCopy = true;
 		public boolean preview = true;
-		public int previewSeconds = 5;
+		public transient int previewSeconds = 5;
 	}
 
 	public static class WaypointSettings {
 		public boolean enabled = true;
-		public boolean namesAlways = false;
-		public boolean showDistance = true;
-		public int maxDistance = 0;
-		public int scalePercent = 100;
+		public transient boolean namesAlways = false;
+		public transient boolean showDistance = true;
+		public transient int maxDistance = 0;
+		public transient int scalePercent = 100;
 		public boolean deathWaypoints = true;
-		public int deathsToKeep = 3;
-		public boolean deathChatMessage = true;
+		public transient int deathsToKeep = 3;
+		public transient boolean deathChatMessage = true;
 	}
 
 	public static class Sounds {
@@ -395,44 +397,44 @@ public class ModConfig {
 		public int red = 255;
 		public int green = 64;
 		public int blue = 255;
-		public int brightnessPercent = 100;
-		public int opacityPercent = 100;
-		public int rainbowSpeedPercent = 100;
-		public double thickness = 1.5;
-		public boolean autoHide = false;
+		public transient int brightnessPercent = 100;
+		public transient int opacityPercent = 100;
+		public transient int rainbowSpeedPercent = 100;
+		public transient double thickness = 1.0;
+		public transient boolean autoHide = false;
 	}
 
 	public static class LookAt {
 		public boolean enabled = true;
-		public boolean harvestInfo = true;
-		public boolean blockDetails = true;
-		public boolean health = true;
-		public boolean healthAsNumbers = false;
-		public boolean armor = true;
-		public boolean horseStats = true;
-		public boolean villagerInfo = true;
-		public boolean ownerInfo = true;
+		public transient boolean harvestInfo = true;
+		public transient boolean blockDetails = true;
+		public transient boolean health = true;
+		public transient boolean healthAsNumbers = false;
+		public transient boolean armor = true;
+		public transient boolean horseStats = true;
+		public transient boolean villagerInfo = true;
+		public transient boolean ownerInfo = true;
 		public boolean fluids = false;
-		public boolean hideInScreens = true;
-		public int scalePercent = 100;
-		public int backgroundOpacity = 75;
+		public transient boolean hideInScreens = true;
+		public transient int scalePercent = 100;
+		public transient int backgroundOpacity = 75;
 	}
 
 	public static class LoadingScreens {
 		/** Calm screen instead of the Mojang logo at startup and when resource packs reload. */
 		public boolean startup = true;
 		/** Calm screens while connecting to a server or loading a world. */
-		public boolean joining = true;
+		public transient boolean joining = true;
 		/** Keep the nether and end portal animations when changing dimension. */
-		public boolean keepPortals = true;
+		public transient boolean keepPortals = true;
 	}
 
 	public static class ServerListSettings {
 		public boolean autoRefresh = true;
-		public int offlineCheckSeconds = 3;
-		public int onlineCheckSeconds = 5;
+		public transient int offlineCheckSeconds = 3;
+		public transient int onlineCheckSeconds = 5;
 		public boolean alert = true;
-		public boolean alertSound = true;
+		public transient boolean alertSound = true;
 	}
 
 	public static class ChatSettings {
@@ -440,15 +442,15 @@ public class ModConfig {
 		public boolean timestamps24h = true;
 		public boolean stackRepeats = true;
 		/** Messages kept in chat (vanilla keeps 100). */
-		public int historySize = 1000;
+		public transient int historySize = 1000;
 		/** Keep chat when leaving a server or world. */
 		public boolean keepOnLeave = true;
 		/** Right-click a message to copy it. */
-		public boolean copyOnRightClick = true;
+		public transient boolean copyOnRightClick = true;
 		/** Search box in chat (Ctrl+F or the Find button). */
-		public boolean search = true;
+		public transient boolean search = true;
 		/** The Aa button in chat that opens the text formatter. */
-		public boolean formatterButton = true;
+		public transient boolean formatterButton = true;
 	}
 
 	public static class FormatterSettings {
@@ -466,6 +468,6 @@ public class ModConfig {
 
 	public static class Misc {
 		/** F3+F4 game mode switcher without operator permission. */
-		public boolean gameModeSwitcherWithoutOp = true;
+		public transient boolean gameModeSwitcherWithoutOp = true;
 	}
 }

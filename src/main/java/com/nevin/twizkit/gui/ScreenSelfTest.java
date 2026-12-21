@@ -18,15 +18,15 @@ public final class ScreenSelfTest {
 
 	public static void run() {
 		try {
-			boolean before = ConfigManager.get().crosshair.enabled;
+			boolean before = ConfigManager.get().food.saturationOverlay;
 			SettingsScreen s = new SettingsScreen(null);
 			s.init(480, 270);
-			click(s, 10, 46 + 18 + 5, LEFT);        // sidebar: "View"
-			click(s, 138 + 20, 30 + 12 + 5, LEFT);  // first row: Target Indicator
+			click(s, 10, 46 + 3 * 18 + 5, LEFT);    // sidebar: "Food"
+			click(s, 138 + 20, 30 + 5, LEFT);       // first row: Saturation Overlay
 			click(s, 472 - 2 * 64 + 4 + 5, 270 - 20 - 8 + 5, LEFT); // Apply
-			boolean after = ConfigManager.get().crosshair.enabled;
-			TwizKit.LOGGER.info("SELFTEST crosshair before={} after={} -> {}", before, after, before != after ? "PASS" : "FAIL");
-			ConfigManager.get().crosshair.enabled = before;
+			boolean after = ConfigManager.get().food.saturationOverlay;
+			TwizKit.LOGGER.info("SELFTEST settings click before={} after={} -> {}", before, after, before != after ? "PASS" : "FAIL");
+			ConfigManager.get().food.saturationOverlay = before;
 			ConfigManager.save();
 			fullbright();
 			hudDrag();
