@@ -33,6 +33,7 @@
 		"JoinMultiplayerScreenMixin",
 		"JoiningScreensMixin",
 		"KeyboardHandlerMixin",
+		"KeyMappingMixin",
 		"LevelRendererMixin",
 		"LightmapExtractorMixin",
 		"LevelLoadingScreenMixin",

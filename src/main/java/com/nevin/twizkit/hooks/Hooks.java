@@ -51,6 +51,7 @@ public final class Hooks {
 			Map.entry("HudMixin.twizkit$zoomSpyglassOverlay", "Spyglass overlay while zoomed"),
 			Map.entry("ItemStackMixin", "Food tooltips"),
 			Map.entry("KeyboardHandlerMixin", "F3+F4 without permission"),
+			Map.entry("KeyMappingMixin", "Extra keys"),
 			Map.entry("LevelRendererMixin", "Block outline"),
 			Map.entry("LightmapExtractorMixin", "Fullbright"),
 			Map.entry("MinecraftMixin", "Everything (TwizKit's tick hook)"),

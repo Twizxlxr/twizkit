@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.BlockPos;
@@ -153,8 +154,20 @@ public final class Minimap {
 					out[lz * 16 + lx] = UNKNOWN;
 					continue;
 				}
+				// a thin snow layer doesn't count in the height map, so look one block up for it
+				if (y == top) {
+					pos.set(x, top + 1, z);
+					BlockState above = level.getBlockState(pos);
+					if (!above.isAir() && above.getMapColor(level, pos) == MapColor.SNOW) {
+						state = above;
+						color = MapColor.SNOW;
+					}
+					pos.set(x, y, z);
+				}
 				FluidState fluid = state.getFluidState();
 				if (!fluid.isEmpty() && color == MapColor.WATER) {
+					pos.set(x, y, z);
+					int waterTint = level.getBlockTint(pos, BiomeColors.WATER_COLOR_RESOLVER);
 					// find the ground under the water, to see it through shallow water
 					int depth = 1;
 					int floor = -1;
@@ -163,22 +176,38 @@ public final class Minimap {
 						BlockState below = level.getBlockState(pos);
 						if (below.getFluidState().isEmpty()) {
 							MapColor floorColor = below.getMapColor(level, pos);
-							floor = floorColor == MapColor.NONE ? -1 : floorColor.col;
+							floor = floorColor == MapColor.NONE ? -1 : biomeColor(level, pos, floorColor);
 							break;
 						}
 						depth++;
 					}
-					out[lz * 16 + lx] = MapShading.water(floor, depth);
+					out[lz * 16 + lx] = MapShading.water(floor, depth, waterTint);
 				} else {
 					int north = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z - 1) - 1;
 					int west = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x - 1, z) - 1;
 					int northWest = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x - 1, z - 1) - 1;
-					out[lz * 16 + lx] = MapShading.land(color.col, y, north, west, northWest);
+					pos.set(x, y, z);
+					out[lz * 16 + lx] = MapShading.land(biomeColor(level, pos, color), y, north, west, northWest);
 				}
 				known++;
 			}
 		}
 		return known == 0 ? null : out;
+	}
+
+	/** Grass, leaves and water take their biome's colour; everything else its vanilla map colour. */
+	private static int biomeColor(ClientLevel level, BlockPos pos, MapColor color) {
+		if (color == MapColor.GRASS) {
+			return MapShading.grass(level.getBlockTint(pos, BiomeColors.GRASS_COLOR_RESOLVER));
+		}
+		if (color == MapColor.PLANT) {
+			return MapShading.foliage(level.getBlockTint(pos, BiomeColors.FOLIAGE_COLOR_RESOLVER));
+		}
+		return color.col;
+	}
+
+	public static int debugColorAt(int x, int z) {
+		return colorAt(x, z);
 	}
 
 	private static int colorAt(int x, int z) {

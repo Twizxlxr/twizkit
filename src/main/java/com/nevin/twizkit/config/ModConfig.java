@@ -32,6 +32,8 @@ public class ModConfig {
 	public ChatSettings chat = new ChatSettings();
 	public Helpers helpers = new Helpers();
 	public MinimapSettings minimap = new MinimapSettings();
+	/** Extra keys per action: the action's name to its extra key names. */
+	public java.util.Map<String, java.util.List<String>> extraKeys = new java.util.LinkedHashMap<>();
 	public FormatterSettings formatter = new FormatterSettings();
 	/** Where each movable HUD piece sits, by id. Missing ids use their default spot. */
 	public Map<String, HudPos> hudPositions = new LinkedHashMap<>();
@@ -485,6 +487,8 @@ public class ModConfig {
 		public boolean rotate = false;
 		/** Remember explored areas for the full-screen world map. */
 		public boolean worldMap = true;
+		/** Size on screen in GUI pixels. */
+		public int size = 96;
 	}
 
 	public static class Helpers {

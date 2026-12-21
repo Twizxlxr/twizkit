@@ -221,7 +221,9 @@ public final class XaeroImport {
 		short[] heights = new short[MapStore.REGION * MapStore.REGION];
 		boolean[] water = new boolean[MapStore.REGION * MapStore.REGION];
 		byte[] depth = new byte[MapStore.REGION * MapStore.REGION];
-		int[] pixel = new int[4];
+		int[] pixel = new int[5];
+		int[] biomeAt = new int[MapStore.REGION * MapStore.REGION];
+		java.util.Arrays.fill(biomeAt, -1);
 		while (true) {
 			int c = in.read();
 			if (c == -1) {
@@ -249,6 +251,9 @@ public final class XaeroImport {
 							heights[index] = (short) pixel[1];
 							water[index] = pixel[2] == 1;
 							depth[index] = (byte) Math.min(127, Math.max(0, pixel[3]));
+							if (pixel[4] >= 0) {
+								biomeAt[index] = pixel[4];
+							}
 						}
 					}
 					if (minor >= 4) {
@@ -263,6 +268,11 @@ public final class XaeroImport {
 				}
 			}
 		}
+		// biome tints (grass, foliage, water) for each biome in this region
+		int[][] tints = new int[biomes.size()][];
+		for (int b = 0; b < tints.length; b++) {
+			tints[b] = biomeTints(biomes.get(b));
+		}
 		// shade: land lit from the north-west, water showing the ground under it
 		int[] out = new int[colors.length];
 		for (int z = 0; z < MapStore.REGION; z++) {
@@ -271,9 +281,16 @@ public final class XaeroImport {
 				if (colors[index] == 0) {
 					continue;
 				}
+				int b = biomeAt[index];
+				int[] tint = b >= 0 && b < tints.length ? tints[b] : null;
 				int rgb = MapColor.byId(colors[index]).col;
+				if (tint != null && colors[index] == MapColor.GRASS.id) {
+					rgb = MapShading.grass(tint[0]);
+				} else if (tint != null && colors[index] == MapColor.PLANT.id) {
+					rgb = MapShading.foliage(tint[1]);
+				}
 				if (water[index]) {
-					out[index] = MapShading.water(rgb, depth[index]);
+					out[index] = MapShading.water(rgb, depth[index], tint == null ? -1 : tint[2]);
 				} else {
 					int h = heights[index];
 					int north = z > 0 && colors[index - MapStore.REGION] != 0 ? heights[index - MapStore.REGION] : h;
@@ -321,12 +338,14 @@ public final class XaeroImport {
 				}
 			}
 		}
-		// biome: only read past it
+		// biome, for grass, leaf and water colours
+		int biome = -1;
 		if ((p & 0x100000) != 0) {
 			if ((p & 0x400000) != 0) {
 				biomes.add((p & 0x800000) != 0 ? Integer.toString(in.readInt()) : in.readUTF());
+				biome = biomes.size() - 1;
 			} else {
-				in.readInt();
+				biome = in.readInt();
 			}
 		}
 		if (minor == 2 && (p & 16) != 0) {
@@ -350,6 +369,7 @@ public final class XaeroImport {
 		out[1] = top;
 		out[2] = underWater ? 1 : 0;
 		out[3] = underWater ? Math.max(0, top - height) : 0;
+		out[4] = biome;
 	}
 
 	private static String readOverlay(DataInputStream in, int minor, int major, List<String> palette) throws IOException {
@@ -375,6 +395,32 @@ public final class XaeroImport {
 			in.readInt();
 		}
 		return state;
+	}
+
+	private static final Map<String, int[]> TINTS = new HashMap<>();
+
+	/** Grass, foliage and water colours of a biome by id, or null when it can't be looked up (no world open). */
+	private static int @Nullable [] biomeTints(String id) {
+		synchronized (TINTS) {
+			if (TINTS.containsKey(id)) {
+				return TINTS.get(id);
+			}
+			int[] tint = null;
+			var level = net.minecraft.client.Minecraft.getInstance().level;
+			Identifier key = Identifier.tryParse(id);
+			if (level != null && key != null) {
+				var biome = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME)
+						.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME, key));
+				if (biome.isPresent()) {
+					var b = biome.get().value();
+					tint = new int[]{b.getGrassColor(0, 0), b.getFoliageColor(), b.getWaterColor()};
+				}
+			}
+			if (level != null) {
+				TINTS.put(id, tint);
+			}
+			return tint;
+		}
 	}
 
 	private static String name(CompoundTag tag) {

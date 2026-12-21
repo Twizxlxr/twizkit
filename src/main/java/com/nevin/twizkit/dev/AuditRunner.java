@@ -445,6 +445,45 @@ public final class AuditRunner {
 					System.clearProperty("twizkit.awayTest");
 					TwizKit.LOGGER.info("SELFTEST tabbed-out alerts: {} -> {}", alerts, alerts >= 2 ? "PASS" : "FAIL");
 				}
+				case 51 -> {
+					// extra keys: Delete as a second Drop key
+					var drop = mc.options.keyDrop;
+					var del = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(com.mojang.blaze3d.platform.InputConstants.KEY_DELETE);
+					com.nevin.twizkit.feature.ExtraKeys.set(drop, 0, del);
+					while (drop.consumeClick()) {
+					}
+					net.minecraft.client.KeyMapping.click(del);
+					boolean clicked = drop.consumeClick();
+					net.minecraft.client.KeyMapping.set(del, true);
+					boolean down = drop.isDown();
+					net.minecraft.client.KeyMapping.set(del, false);
+					boolean matches = drop.matches(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_DELETE, 0, 0, false));
+					boolean mainStill = drop.matches(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_Q, 0, 0, false));
+					while (drop.consumeClick()) {
+					}
+					TwizKit.LOGGER.info("SELFTEST extra keys: click={} down={} matches={} main={} -> {}", clicked, down, matches, mainStill,
+							clicked && down && matches && mainStill ? "PASS" : "FAIL");
+					mc.gui.setScreen(new com.nevin.twizkit.gui.ExtraKeysScreen(null));
+				}
+				case 52 -> {
+					com.nevin.twizkit.feature.ExtraKeys.set(mc.options.keyDrop, 0, com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
+					mc.gui.setScreen(null);
+					// a patch of thin snow for the minimap
+					c.sendCommand("fill " + (baseX - 6) + " " + baseY + " " + (baseZ - 14) + " " + (baseX + 6) + " " + baseY + " " + (baseZ - 4) + " minecraft:snow replace air");
+				}
+				case 53 -> {
+					// give the minimap time to redraw the snowy chunks
+					// decode the Xaero sample again with a world open, for biome colours
+					xaeroSample(mc);
+				}
+				case 54 -> {
+					int sx = baseX, sz = baseZ - 9;
+					int top = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, sx, sz) - 1;
+					var p = new net.minecraft.core.BlockPos(sx, top, sz);
+					int colour = com.nevin.twizkit.feature.Minimap.debugColorAt(sx, sz);
+					TwizKit.LOGGER.info("SELFTEST minimap snow: {} on {} shows #{} -> {}", mc.level.getBlockState(p.above()).getBlock().getName().getString(),
+							mc.level.getBlockState(p).getBlock().getName().getString(), Integer.toHexString(colour & 0xFFFFFF), (colour & 0xFF) >= 0xF0 ? "PASS" : "FAIL");
+				}
 				case 41 -> {
 					var f = new com.nevin.twizkit.config.ModConfig.FormatterSettings();
 					f.gradient = false;

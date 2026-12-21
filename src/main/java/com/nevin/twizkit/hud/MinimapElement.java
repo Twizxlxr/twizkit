@@ -12,8 +12,10 @@ import net.minecraft.network.chat.Component;
 /** The minimap on the HUD: top right by default, movable in the HUD editor. */
 public class MinimapElement extends HudElement {
 	public static final MinimapElement INSTANCE = new MinimapElement();
-	/** Size on screen, in GUI pixels. */
-	private static final int S = 96;
+	/** Size on screen, in GUI pixels (set in HUD settings). */
+	private static int size() {
+		return Math.clamp(cfg().size, 64, 192);
+	}
 
 	private MinimapElement() {
 		super("minimap", "Minimap");
@@ -35,16 +37,17 @@ public class MinimapElement extends HudElement {
 
 	@Override
 	public int width(Minecraft mc, boolean preview) {
-		return S;
+		return size();
 	}
 
 	@Override
 	public int height(Minecraft mc, boolean preview) {
-		return S;
+		return size();
 	}
 
 	@Override
 	public void render(GuiGraphicsExtractor g, Minecraft mc, boolean preview) {
+		int S = size();
 		boolean round = cfg().shape == ModConfig.MapShape.ROUND;
 		boolean rotate = cfg().rotate;
 		if (mc.player == null || mc.level == null) {

@@ -84,6 +84,8 @@ public final class Pages {
 										c -> c.minimap.enabled, (c, v) -> c.minimap.enabled = v),
 								new EnumOption<>("Shape", "Round or square.",
 										ModConfig.MapShape.values(), e -> e.label, c -> c.minimap.shape, (c, v) -> c.minimap.shape = v),
+								SliderOption.ofInt("Size", "How big the minimap is on screen.",
+										64, 192, 8, v -> (int) v + " px", c -> c.minimap.size, (c, v) -> c.minimap.size = v),
 								new BoolOption("World Map", "Remembers everywhere you explore, for the full-screen map (M). It can also import your Xaero World Map.",
 										c -> c.minimap.worldMap, (c, v) -> c.minimap.worldMap = v),
 								new ButtonOption("Open World Map", "Drag to move, scroll to zoom, right-click to add a waypoint. Key: M.",
@@ -152,7 +154,9 @@ public final class Pages {
 				new Page("Other", true)
 						.group(null,
 								new ButtonOption("Keybinds", "TwizKit's keys are under \"TwizKit\" in Controls.",
-										"Open Controls", () -> mc.gui.setScreen(new KeyBindsScreen(screen, mc.options))))
+										"Open Controls", () -> mc.gui.setScreen(new KeyBindsScreen(screen, mc.options))),
+								new ButtonOption("Extra Keys", "Give any action one or two more keys or mouse buttons, like sprint on both Ctrl and a side mouse button.",
+										"Set Up", () -> mc.gui.setScreen(new ExtraKeysScreen(screen))))
 						.group("Loading & Servers",
 								new BoolOption("Animated Loading Screens", "TwizKit's loading screens instead of the Mojang logo, for startup, resource packs, joining and saving.",
 										c -> c.loading.startup, (c, v) -> c.loading.startup = v),
