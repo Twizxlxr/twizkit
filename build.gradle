@@ -30,6 +30,13 @@ loom {
 			vmArg "-Dtwizkit.audit=true"
 			programArgs "--graphicsBackend", "opengl"
 		}
+		// "gradlew runTestWorldCheck": opens the finished test world and takes a few screenshots.
+		testWorldCheck {
+			client()
+			name = "Test World Check"
+			vmArg "-Dtwizkit.testworld=check"
+			programArgs "--graphicsBackend", "opengl", "--width", "1600", "--height", "900"
+		}
 		// "gradlew runTestWorld": builds "TwizKit Test World" in run/saves.
 		testWorld {
 			client()

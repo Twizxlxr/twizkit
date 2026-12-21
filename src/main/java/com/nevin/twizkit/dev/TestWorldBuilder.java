@@ -20,6 +20,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
  */
 public final class TestWorldBuilder {
 	public static final String NAME = "TwizKit Test World";
+	/** Width of the world border: wide enough for every zone. */
+	static final int BORDER = 320;
 	private static int ticks;
 	private static int stage;
 	private static int stageStart;
@@ -52,6 +54,13 @@ public final class TestWorldBuilder {
 				case 0 -> {
 					if (in() == 40) {
 						mc.options.pauseOnLostFocus = false;
+						if ("check".equals(System.getProperty("twizkit.testworld"))) {
+							// open the finished (pruned) world and look around instead of building
+							mc.createWorldOpenFlows().openWorld(NAME, () -> {
+							});
+							next(20);
+							return;
+						}
 						File old = new File(mc.gameDirectory, "saves/" + NAME);
 						if (old.exists()) {
 							deleteAll(old);
@@ -75,29 +84,81 @@ public final class TestWorldBuilder {
 				case 2 -> findPlace(mc);
 				case 3 -> {
 					// a few commands per tick so the server keeps up
-					for (int i = 0; i < 4 && !queue.isEmpty(); i++) {
+					for (int i = 0; i < 8 && !queue.isEmpty(); i++) {
 						mc.player.connection.sendCommand(queue.removeFirst());
 					}
 					if (queue.isEmpty()) {
+						next(10);
+					}
+				}
+				case 20 -> {
+					if (mc.level == null || mc.player == null || mc.gui.screen() != null) {
+						stageStart = ticks;
+						break;
+					}
+					int t = in();
+					BlockPos spawn = mc.player.blockPosition();
+					if (t == 40) {
+						shot(mc, "check_spawn");
+						var border = mc.level.getWorldBorder();
+						TwizKit.LOGGER.info("TESTWORLD CHECK spawn={} border center={},{} size={} chunksLoaded={}", spawn, border.getCenterX(), border.getCenterZ(), border.getSize(), mc.level.getChunkSource().getLoadedChunksCount());
+						mc.player.getAbilities().flying = true;
+						mc.player.onUpdateAbilities();
+						mc.player.connection.sendCommand("gamemode spectator");
+						mc.player.connection.sendCommand("tp @s ~-153 ~18 ~-50 0 40");
+					} else if (t == 120) {
+						shot(mc, "check_library");
+						mc.player.connection.sendCommand("tp @s ~250 ~ ~ 90 30");
+					} else if (t == 200) {
+						shot(mc, "check_edge");
+						mc.player.connection.sendCommand("tp @s ~-97 ~-18 ~50 180 0");
+						mc.player.connection.sendCommand("gamemode survival");
+					} else if (t == 240) {
+						TwizKit.LOGGER.info("TESTWORLD CHECK DONE");
+						mc.stop();
+					}
+				}
+				case 10 -> {
+					// the big zones are placed straight on the server, one at a time
+					var server = mc.getSingleplayerServer();
+					int x = plains.getX(), y = plains.getY(), z = plains.getZ();
+					if (in() == 1) {
+						server.execute(() -> TestWorldZones.shaderLab(server.overworld(), x, y, z));
+					} else if (in() == 100) {
+						server.execute(() -> TestWorldZones.library(server.overworld(), x, y, z));
+					} else if (in() == 260) {
+						server.execute(() -> TestWorldZones.mobGallery(server.overworld(), x, y, z));
+					} else if (in() == 420) {
+						mc.player.connection.sendCommand("kill @e[type=minecraft:item]");
 						next(4);
 					}
 				}
 				case 4 -> {
-					// one look in each direction from the middle, then leave the player there at full health
-					String[] views = {"180 10", "270 10", "0 10", "90 10"};
-					String[] names = {"north_workstations", "east_chests", "south_mobs_pools_portal", "west_farm_redstone"};
+					// a look at every area (offsets from the middle, then yaw and pitch), flying so the camera stays put
+					int[][] spots = {{0, 0, 0, 180, 10}, {0, 0, 0, 270, 10}, {0, 0, 0, 0, 10}, {0, 0, 0, 90, 10},
+							{54, 18, 36, 180, 30}, {43, 1, -9, 180, 10}, {44, 1, -4, 0, 5}, {36, -4, 10, 180, 0}, {53, 6, 2, 0, 35},
+							{-153, 18, -50, 0, 40}, {-153, 12, 2, 0, 35}, {-100, 1, 50, 270, 5}, {40, 1, 50, 90, 5}, {17, 1, 3, 180, 10}};
+					String[] names = {"north_workstations", "east_chests", "south_mobs_pools_portal", "west_farm_redstone",
+							"shader_lab", "light_room", "glass_wall", "underwater", "lava_lake",
+							"block_library", "plant_garden", "mob_gallery", "mob_gallery_east", "armor_and_tools"};
+					String[] views = names;
 					int t = in();
 					if (t >= 40 && t < 40 + views.length * 40 && (t - 40) % 40 == 0) {
 						int i = (t - 40) / 40;
-						mc.player.connection.sendCommand("tp @s " + plains.getX() + " " + plains.getY() + " " + plains.getZ() + " " + views[i]);
+						int[] s = spots[i];
+						mc.player.getAbilities().flying = true;
+						mc.player.onUpdateAbilities();
+						mc.player.connection.sendCommand("tp @s " + (plains.getX() + s[0]) + " " + (plains.getY() + s[1]) + " " + (plains.getZ() + s[2]) + " " + s[3] + " " + s[4]);
 					} else if (t >= 40 && t < 40 + views.length * 40 && (t - 40) % 40 == 30) {
 						shot(mc, names[(t - 40) / 40]);
 					} else if (t == 40 + views.length * 40) {
+						mc.player.connection.sendCommand("gamemode survival");
 						mc.player.connection.sendCommand("tp @s " + plains.getX() + " " + plains.getY() + " " + plains.getZ() + " 180 0");
 						mc.player.connection.sendCommand("effect give @s minecraft:instant_health 1 10 true");
 						mc.player.connection.sendCommand("effect give @s minecraft:saturation 1 10 true");
 					} else if (t == 40 + views.length * 40 + 40) {
 						TwizKit.LOGGER.info("TESTWORLD DONE at {} health={} food={}", plains, mc.player.getHealth(), mc.player.getFoodData().getFoodLevel());
+						TwizKit.LOGGER.info("TESTWORLD BORDER {} {} {}", plains.getX() - 40, plains.getZ() + 10, BORDER);
 						mc.stop();
 					}
 				}
@@ -173,6 +234,9 @@ public final class TestWorldBuilder {
 		cmd("fill " + at(x - 20, y - 4, z - 20) + " " + at(x + 20, y - 2, z + 20) + " minecraft:dirt");
 		cmd("fill " + at(x - 20, y - 1, z - 20) + " " + at(x + 20, y - 1, z + 20) + " minecraft:grass_block");
 		cmd("setworldspawn " + at(x, y, z));
+		// a border around just the built areas (library to the west, mob hall to the south, shader lab to the east)
+		cmd("worldborder center " + (x - 40) + " " + (z + 10));
+		cmd("worldborder set " + BORDER);
 
 		// north: workstations in a row
 		String[] stations = {"crafting_table", "furnace[facing=south]", "blast_furnace[facing=south]", "smoker[facing=south]",
@@ -252,8 +316,25 @@ public final class TestWorldBuilder {
 		cmd("fill " + at(x - 16, y, z + 12) + " " + at(x - 13, y + 4, z + 12) + " minecraft:obsidian");
 		cmd("fill " + at(x - 15, y + 1, z + 12) + " " + at(x - 14, y + 3, z + 12) + " minecraft:nether_portal[axis=x]");
 
-		cmd("kill @e[type=minecraft:item]");
-		cmd("gamemode survival");
+		itemDisplays(x, y, z);
+	}
+
+	/** Armor stands in every armor set and a wall of item frames with each tool tier, east of the chests. */
+	private static void itemDisplays(int x, int y, int z) {
+		String[] sets = {"leather", "chainmail", "iron", "golden", "diamond", "netherite"};
+		for (int i = 0; i < sets.length; i++) {
+			String s = sets[i];
+			cmd("summon minecraft:armor_stand " + at(x + 11 + i * 2, y, z - 3) + " {ShowArms:1b,NoBasePlate:1b,Rotation:[90f,0f],equipment:{head:{id:\"minecraft:" + s + "_helmet\"},chest:{id:\"minecraft:" + s + "_chestplate\"},legs:{id:\"minecraft:" + s + "_leggings\"},feet:{id:\"minecraft:" + s + "_boots\"}}}");
+		}
+		cmd("summon minecraft:armor_stand " + at(x + 23, y, z - 3) + " {ShowArms:1b,NoBasePlate:1b,Rotation:[90f,0f],equipment:{head:{id:\"minecraft:turtle_helmet\"},chest:{id:\"minecraft:elytra\"},mainhand:{id:\"minecraft:trident\"},offhand:{id:\"minecraft:shield\"}}}");
+		String[] tiers = {"wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"};
+		String[] tools = {"sword", "pickaxe", "axe", "shovel", "hoe"};
+		cmd("fill " + at(x + 11, y, z - 13) + " " + at(x + 11 + tiers.length - 1, y + tools.length - 1, z - 13) + " minecraft:stone_bricks");
+		for (int t = 0; t < tiers.length; t++) {
+			for (int k = 0; k < tools.length; k++) {
+				cmd("summon minecraft:item_frame " + at(x + 11 + t, y + tools.length - 1 - k, z - 12) + " {Facing:3b,Fixed:1b,Item:{id:\"minecraft:" + tiers[t] + "_" + tools[k] + "\",count:1}}");
+			}
+		}
 	}
 
 	private static void deleteAll(File file) {
