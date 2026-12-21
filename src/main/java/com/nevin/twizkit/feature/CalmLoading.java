@@ -57,6 +57,11 @@ public final class CalmLoading {
 			() -> "Hold " + key(Keybinds.LOOK_DETAILS) + " for more details on what you're looking at",
 			() -> "Click any item in your inventory's item list to see its recipe",
 			() -> "Your death spot is saved as a waypoint",
+			() -> "Press " + key(Keybinds.FIND_ITEM) + " to find an item in the chests you've opened",
+			() -> "Press " + key(Keybinds.WORLD_MAP) + " for the world map; it can import your Xaero map too",
+			() -> "Press " + key(Keybinds.MINIMAP_ZOOM) + " to zoom the minimap",
+			() -> "Right-click the world map to put a waypoint there",
+			() -> "Restart warnings from the server get a countdown on screen",
 			() -> "The server list refreshes by itself and dings when a server comes online");
 
 	private CalmLoading() {

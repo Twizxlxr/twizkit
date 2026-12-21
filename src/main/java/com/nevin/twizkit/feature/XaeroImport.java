@@ -263,27 +263,27 @@ public final class XaeroImport {
 				}
 			}
 		}
-		// shade like a vanilla map: compare each block with the one to the north
+		// shade: land lit from the north-west, water showing the ground under it
+		int[] out = new int[colors.length];
 		for (int z = 0; z < MapStore.REGION; z++) {
 			for (int x = 0; x < MapStore.REGION; x++) {
 				int index = z * MapStore.REGION + x;
-				int base = colors[index];
-				if (base == 0) {
+				if (colors[index] == 0) {
 					continue;
 				}
-				MapColor color = MapColor.byId(base);
-				MapColor.Brightness brightness;
+				int rgb = MapColor.byId(colors[index]).col;
 				if (water[index]) {
-					int d = depth[index];
-					brightness = d < 2 ? MapColor.Brightness.HIGH : d < 5 ? MapColor.Brightness.NORMAL : MapColor.Brightness.LOW;
+					out[index] = MapShading.water(rgb, depth[index]);
 				} else {
-					int north = z > 0 && colors[index - MapStore.REGION] != 0 ? heights[index - MapStore.REGION] : heights[index];
-					brightness = heights[index] > north ? MapColor.Brightness.HIGH : heights[index] < north ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
+					int h = heights[index];
+					int north = z > 0 && colors[index - MapStore.REGION] != 0 ? heights[index - MapStore.REGION] : h;
+					int west = x > 0 && colors[index - 1] != 0 ? heights[index - 1] : h;
+					int northWest = x > 0 && z > 0 && colors[index - MapStore.REGION - 1] != 0 ? heights[index - MapStore.REGION - 1] : h;
+					out[index] = MapShading.land(rgb, h, north, west, northWest);
 				}
-				colors[index] = color.calculateARGBColor(brightness);
 			}
 		}
-		return colors;
+		return out;
 	}
 
 	/**
@@ -340,7 +340,11 @@ public final class XaeroImport {
 				colorId = colorId(block);
 			}
 		} else {
-			colorId = underWater ? MapColor.WATER.id : colorId(block);
+			// under water: keep the ground colour, the water is added when shading
+			colorId = colorId(block);
+			if (underWater && colorId == 0) {
+				colorId = MapColor.SAND.id;
+			}
 		}
 		out[0] = colorId;
 		out[1] = top;

@@ -29,7 +29,10 @@ import org.lwjgl.system.MemoryUtil;
  */
 public final class MapStore {
 	public static final int REGION = 512;
-	private static final int MAX_LOADED = 80;
+	private static final int MAX_LOADED = 48;
+	/** Regions kept only as small zoomed-out copies (64 KB each). */
+	private static final int MAX_LOD = 3000;
+	public static final int LOD = 128;
 	private static final long SAVE_EVERY_MS = 30_000;
 	private static final Path ROOT = FabricLoader.getInstance().getConfigDir().resolve(TwizKit.ID + "-map");
 	private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
@@ -48,7 +51,12 @@ public final class MapStore {
 		boolean textureDirty = true;
 		long lastUsed;
 		@Nullable TextureResources texture;
-		@Nullable Identifier textureId;
+		 Identifier textureId;
+		/** A quarter-size copy (128x128) for zoomed-out views; kept when the full pixels are let go. */
+		volatile int @Nullable [] lod;
+		boolean lodDirty = true;
+		@Nullable TextureResources lodTexture;
+		@Nullable Identifier lodTextureId;
 
 		Region(int rx, int rz) {
 			this.rx = rx;
@@ -124,6 +132,7 @@ public final class MapStore {
 				}
 				region.pixels = pixels;
 				region.textureDirty = true;
+				region.lodDirty = true;
 				region.loading = false;
 			});
 		}
@@ -187,6 +196,7 @@ public final class MapStore {
 		}
 		region.dirty = true;
 		region.textureDirty = true;
+		region.lodDirty = true;
 	}
 
 	/** Every tick: save now and then, and drop regions nobody has looked at for a while. */
@@ -199,16 +209,35 @@ public final class MapStore {
 			lastSave = now;
 			saveAll();
 		}
-		if (regions.size() > MAX_LOADED) {
-			List<Region> old = new ArrayList<>(regions.values());
-			old.sort(Comparator.comparingLong(r -> r.lastUsed));
-			for (int i = 0; i < old.size() - MAX_LOADED; i++) {
-				Region region = old.get(i);
-				if (region.loading) {
-					continue;
-				}
+		List<Region> full = new ArrayList<>();
+		for (Region region : regions.values()) {
+			if (region.pixels != null && !region.loading) {
+				full.add(region);
+			}
+		}
+		if (full.size() > MAX_LOADED) {
+			// let go of the full pixels of regions not looked at lately, keeping their small copy
+			full.sort(Comparator.comparingLong(r -> r.lastUsed));
+			for (int i = 0; i < full.size() - MAX_LOADED; i++) {
+				Region region = full.get(i);
 				if (region.dirty) {
 					saveRegion(region);
+				}
+				if (region.lod == null || region.lodDirty) {
+					region.lod = shrink(region.pixels);
+					region.lodDirty = false;
+				}
+				releaseFull(mc, region);
+				region.pixels = null;
+			}
+		}
+		if (regions.size() > MAX_LOD) {
+			List<Region> old = new ArrayList<>(regions.values());
+			old.sort(Comparator.comparingLong(r -> r.lastUsed));
+			for (int i = 0; i < old.size() - MAX_LOD; i++) {
+				Region region = old.get(i);
+				if (region.loading || region.dirty) {
+					continue;
 				}
 				release(mc, region);
 				regions.remove(key(region.rx, region.rz));
@@ -278,7 +307,21 @@ public final class MapStore {
 		return region.textureId;
 	}
 
+	private static void releaseFull(Minecraft mc, Region region) {
+		if (region.texture != null) {
+			mc.getTextureManager().release(region.textureId);
+			region.texture.close();
+			region.texture = null;
+		}
+		region.textureDirty = true;
+	}
+
 	private static void release(Minecraft mc, Region region) {
+		if (region.lodTexture != null) {
+			mc.getTextureManager().release(region.lodTextureId);
+			region.lodTexture.close();
+			region.lodTexture = null;
+		}
 		if (region.texture != null) {
 			mc.getTextureManager().release(region.textureId);
 			region.texture.close();
@@ -302,6 +345,7 @@ public final class MapStore {
 			}
 			live.dirty = true;
 			live.textureDirty = true;
+			live.lodDirty = true;
 			return;
 		}
 		Path path = file(folderFor(context, dimension), rx, rz);
@@ -312,6 +356,78 @@ public final class MapStore {
 			}
 		}
 		write(path, pixels);
+	}
+
+	/** For zoomed-out views: the region, loading the full pixels only if there's no small copy yet. */
+	public static Region regionForLod(int rx, int rz) {
+		Region region = regions.get(key(rx, rz));
+		if (region != null && region.lod != null) {
+			region.lastUsed = System.currentTimeMillis();
+			return region;
+		}
+		return region(rx, rz);
+	}
+
+	/** The small copy's texture, made from the full pixels when they change. */
+	public static @Nullable Identifier lodTexture(Minecraft mc, Region region) {
+		int[] pixels = region.pixels;
+		if ((region.lod == null || region.lodDirty) && pixels != null && !region.loading) {
+			region.lod = shrink(pixels);
+			region.lodDirty = false;
+			if (region.lodTexture != null) {
+				writeTexture(region.lodTexture, region.lod, LOD);
+			}
+		}
+		int[] lod = region.lod;
+		if (lod == null) {
+			return null;
+		}
+		if (region.lodTexture == null) {
+			try (NativeImage blank = new NativeImage(LOD, LOD, true)) {
+				region.lodTexture = TextureResources.from2dImage(() -> "TwizKit map region (small)", blank);
+			}
+			region.lodTextureId = Identifier.fromNamespaceAndPath(TwizKit.ID, "map/small" + (textureCounter++));
+			mc.getTextureManager().registerProvider(region.lodTextureId, new ExternalTextureProvider(region.lodTexture));
+			writeTexture(region.lodTexture, lod, LOD);
+		}
+		return region.lodTextureId;
+	}
+
+	/** Averages 4x4 blocks into one pixel (ignoring unexplored ones). */
+	private static int[] shrink(int[] pixels) {
+		int[] out = new int[LOD * LOD];
+		int step = REGION / LOD;
+		for (int z = 0; z < LOD; z++) {
+			for (int x = 0; x < LOD; x++) {
+				int r = 0, g = 0, b = 0, n = 0;
+				for (int dz = 0; dz < step; dz++) {
+					for (int dx = 0; dx < step; dx++) {
+						int c = pixels[(z * step + dz) * REGION + x * step + dx];
+						if (c != 0) {
+							r += c >> 16 & 255;
+							g += c >> 8 & 255;
+							b += c & 255;
+							n++;
+						}
+					}
+				}
+				out[z * LOD + x] = n == 0 ? 0 : 0xFF000000 | (r / n) << 16 | (g / n) << 8 | (b / n);
+			}
+		}
+		return out;
+	}
+
+	private static void writeTexture(TextureResources texture, int[] argbPixels, int size) {
+		ByteBuffer buf = MemoryUtil.memAlloc(size * size * 4);
+		try {
+			for (int argb : argbPixels) {
+				buf.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
+			}
+			buf.flip();
+			RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.texture(), buf, 0, 0, 0, 0, size, size);
+		} finally {
+			MemoryUtil.memFree(buf);
+		}
 	}
 
 	/** Region files saved for a server/world and dimension (for the import screen). */

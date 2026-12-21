@@ -144,4 +144,20 @@ public abstract class HudMixin {
 			original.call(chat, history);
 		}
 	}
+
+	/** Restart countdown: servers often announce restarts in titles or the action bar. */
+	@Inject(method = "setTitle", at = @At("HEAD"))
+	private void twizkit$restartTitle(net.minecraft.network.chat.Component title, CallbackInfo ci) {
+		com.nevin.twizkit.feature.RestartCountdown.onServerMessage(title.getString());
+	}
+
+	@Inject(method = "setSubtitle", at = @At("HEAD"))
+	private void twizkit$restartSubtitle(net.minecraft.network.chat.Component subtitle, CallbackInfo ci) {
+		com.nevin.twizkit.feature.RestartCountdown.onServerMessage(subtitle.getString());
+	}
+
+	@Inject(method = "setOverlayMessage", at = @At("HEAD"))
+	private void twizkit$restartActionBar(net.minecraft.network.chat.Component message, boolean animate, CallbackInfo ci) {
+		com.nevin.twizkit.feature.RestartCountdown.onServerMessage(message.getString());
+	}
 }

@@ -153,24 +153,28 @@ public final class Minimap {
 					out[lz * 16 + lx] = UNKNOWN;
 					continue;
 				}
-				MapColor.Brightness brightness;
 				FluidState fluid = state.getFluidState();
 				if (!fluid.isEmpty() && color == MapColor.WATER) {
-					// deeper water is darker, like a held map
-					int depth = 0;
-					for (int d = y - 1; d > y - 12 && d > level.getMinY(); d--) {
+					// find the ground under the water, to see it through shallow water
+					int depth = 1;
+					int floor = -1;
+					for (int d = y - 1; d > y - 16 && d > level.getMinY(); d--) {
 						pos.set(x, d, z);
-						if (level.getBlockState(pos).getFluidState().isEmpty()) {
+						BlockState below = level.getBlockState(pos);
+						if (below.getFluidState().isEmpty()) {
+							MapColor floorColor = below.getMapColor(level, pos);
+							floor = floorColor == MapColor.NONE ? -1 : floorColor.col;
 							break;
 						}
 						depth++;
 					}
-					brightness = depth < 2 ? MapColor.Brightness.HIGH : depth < 5 ? MapColor.Brightness.NORMAL : MapColor.Brightness.LOW;
+					out[lz * 16 + lx] = MapShading.water(floor, depth);
 				} else {
 					int north = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z - 1) - 1;
-					brightness = top > north ? MapColor.Brightness.HIGH : top < north ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
+					int west = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x - 1, z) - 1;
+					int northWest = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x - 1, z - 1) - 1;
+					out[lz * 16 + lx] = MapShading.land(color.col, y, north, west, northWest);
 				}
-				out[lz * 16 + lx] = color.calculateARGBColor(brightness);
 				known++;
 			}
 		}

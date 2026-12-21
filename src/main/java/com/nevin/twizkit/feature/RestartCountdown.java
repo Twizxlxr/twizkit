@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundEvents;
 public final class RestartCountdown {
 	private static final Pattern WORD = Pattern.compile("\\b(restart(?:ing|s)?|reboot(?:ing|s)?|shut ?down|shutting down|going down)\\b");
 	private static final Pattern TIME = Pattern.compile("(\\d+)\\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\\b");
+	private static final Pattern CLOCK = Pattern.compile("\\b(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\b");
 
 	private static long endsAt;
 	private static long totalMillis;
@@ -25,24 +26,50 @@ public final class RestartCountdown {
 	private RestartCountdown() {
 	}
 
-	/** Called for every server (non-player) chat message. */
+	/**
+	 * Seconds until the restart a message announces, or -1 if it isn't one. Understands "in 5 minutes",
+	 * "1 minute and 30 seconds", "10s", "04:59" and "1:02:00", after a word like restart, reboot or shutdown.
+	 */
+	public static long parseSeconds(String text) {
+		String lower = text.toLowerCase(Locale.ROOT);
+		Matcher word = WORD.matcher(lower);
+		if (!word.find()) {
+			return -1;
+		}
+		String rest = lower.substring(word.start());
+		long seconds = 0;
+		Matcher clock = CLOCK.matcher(rest);
+		boolean isClock = clock.find();
+		// "at 4:00 AM" is a time of day, not a countdown
+		if (isClock && (rest.substring(clock.end()).matches("^\\s*(am|pm)\\b.*") || rest.substring(0, clock.start()).matches(".*\\bat\\s*$"))) {
+			return -1;
+		}
+		if (isClock) {
+			long a = Long.parseLong(clock.group(1));
+			long b = Long.parseLong(clock.group(2));
+			seconds = clock.group(3) != null ? a * 3600 + b * 60 + Long.parseLong(clock.group(3)) : a * 60 + b;
+		} else {
+			Matcher time = TIME.matcher(rest);
+			while (time.find()) {
+				long amount = Long.parseLong(time.group(1));
+				String unit = time.group(2);
+				seconds += unit.startsWith("h") ? amount * 3600 : unit.startsWith("m") ? amount * 60 : amount;
+			}
+		}
+		return seconds <= 0 || seconds > 6 * 3600 ? -1 : seconds;
+	}
+
+	/** Called for server chat messages, boss bars, titles and the action bar. */
 	public static void onServerMessage(String text) {
 		if (!ConfigManager.get().helpers.restartCountdown) {
 			return;
 		}
-		String lower = text.toLowerCase(Locale.ROOT);
-		if (!WORD.matcher(lower).find()) {
+		long seconds = parseSeconds(text);
+		if (seconds < 0) {
 			return;
 		}
-		Matcher time = TIME.matcher(lower);
-		if (!time.find()) {
-			return;
-		}
-		long amount = Long.parseLong(time.group(1));
-		String unit = time.group(2);
-		long seconds = unit.startsWith("h") ? amount * 3600 : unit.startsWith("m") ? amount * 60 : amount;
-		if (seconds <= 0 || seconds > 6 * 3600) {
-			return;
+		if (Math.abs(secondsLeft() - seconds) <= 1) {
+			return; // the same countdown again (boss bars repeat it every tick)
 		}
 		long now = System.currentTimeMillis();
 		boolean fresh = endsAt < now;
@@ -60,6 +87,12 @@ public final class RestartCountdown {
 		if (mc.level == null) {
 			endsAt = 0;
 			return;
+		}
+		// boss bars are read once a second
+		if (mc.level.getGameTime() % 20 == 0 && com.nevin.twizkit.hooks.Hooks.isOk("BossHealthOverlayAccessor")) {
+			for (var bar : ((com.nevin.twizkit.mixin.BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).twizkit$events().values()) {
+				onServerMessage(bar.getName().getString());
+			}
 		}
 		long left = secondsLeft();
 		if (left <= 0) {

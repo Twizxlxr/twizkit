@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 /** Full-screen map of everywhere you've explored: drag to move, scroll to zoom, right-click for a waypoint. */
 public class WorldMapScreen extends Screen {
-	private static final float[] ZOOMS = {0.25F, 0.5F, 1F, 2F, 4F};
-	private static int zoom = 2;
+	private static final float[] ZOOMS = {0.0625F, 0.125F, 0.25F, 0.5F, 1F, 2F, 4F, 8F};
+	private static int zoom = 4;
 	private final @Nullable Screen parent;
 	private double centerX;
 	private double centerZ;
@@ -119,7 +119,9 @@ public class WorldMapScreen extends Screen {
 
 		// bottom bar
 		g.fill(0, height - 18, width, height, 0xC0101216);
-		String cursor = String.format(Locale.ROOT, "X %d   Z %d", (int) Math.floor(worldX(mx)), (int) Math.floor(worldZ(my)));
+		float s = scale();
+		String zoomText = s >= 1 ? Math.round(s) + "x" : "1:" + Math.round(1 / s);
+		String cursor = String.format(Locale.ROOT, "X %d   Z %d      Zoom %s", (int) Math.floor(worldX(mx)), (int) Math.floor(worldZ(my)), zoomText);
 		g.text(font, Component.literal(cursor), 8, height - 13, 0xFFE0E3EA);
 		String help = "Drag to move \u00b7 Scroll to zoom \u00b7 Right-click: new waypoint";
 		g.text(font, Component.literal(help), width - 8 - font.width(help), height - 13, 0xFF8A909C);
@@ -133,17 +135,21 @@ public class WorldMapScreen extends Screen {
 		int r1z = Math.floorDiv((int) Math.floor(worldZ(height)), MapStore.REGION);
 		for (int rx = r0x; rx <= r1x; rx++) {
 			for (int rz = r0z; rz <= r1z; rz++) {
-				MapStore.Region region = MapStore.region(rx, rz);
-				Identifier texture = MapStore.texture(minecraft, region);
-				if (texture == null) {
-					continue;
-				}
+				// zoomed out: the small copies keep memory low however far you zoom
+				boolean small = scale() <= 0.25F;
+				MapStore.Region region = small ? MapStore.regionForLod(rx, rz) : MapStore.region(rx, rz);
+				Identifier texture = small ? MapStore.lodTexture(minecraft, region) : MapStore.texture(minecraft, region);
+				int size = small ? MapStore.LOD : MapStore.REGION;
 				int x0 = screenX(rx * (double) MapStore.REGION);
 				int z0 = screenY(rz * (double) MapStore.REGION);
 				int x1 = screenX((rx + 1) * (double) MapStore.REGION);
 				int z1 = screenY((rz + 1) * (double) MapStore.REGION);
-				g.blit(GuiPipeline.TEXTURED, texture, x0, z0, 0, 0, x1 - x0, z1 - z0, MapStore.REGION, MapStore.REGION,
-						MapStore.REGION, MapStore.REGION, 0xFFFFFFFF);
+				if (texture == null) {
+					// still loading: a faint tile so the map doesn't look broken
+					g.fill(x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0xFF15171C);
+					continue;
+				}
+				g.blit(GuiPipeline.TEXTURED, texture, x0, z0, 0, 0, x1 - x0, z1 - z0, size, size, size, size, 0xFFFFFFFF);
 			}
 		}
 	}

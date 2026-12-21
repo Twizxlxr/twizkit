@@ -68,6 +68,7 @@ public final class AuditRunner {
 					mc.options.pauseOnLostFocus = false;
 					ScreenSelfTest.run();
 					xaeroSample(mc);
+					restartPhrases();
 					mc.gui.setScreen(new HudEditorScreen(null));
 					next(1);
 				}
@@ -539,6 +540,33 @@ public final class AuditRunner {
 		} catch (Exception e) {
 			TwizKit.LOGGER.error("SELFTEST xaero decode crashed -> FAIL", e);
 		}
+	}
+
+	/** Restart messages servers use, and what the countdown should make of them (-1 = not a countdown). */
+	private static void restartPhrases() {
+		java.util.Map<String, Long> cases = new java.util.LinkedHashMap<>();
+		cases.put("[Server] Restarting in 5 minutes!", 300L);
+		cases.put("The server will restart in 30 seconds", 30L);
+		cases.put("Server restart in 1 minute and 30 seconds", 90L);
+		cases.put("Rebooting in 10s", 10L);
+		cases.put("Restart: 04:59", 299L);
+		cases.put("Server shutting down in 2m", 120L);
+		cases.put("Daily restart in 1h", 3600L);
+		cases.put("Server reboot in 00:45", 45L);
+		cases.put("Restarting in 1:02:00", 3720L);
+		cases.put("The server restarted 5 minutes ago", -1L);
+		cases.put("Steve: brb gonna restart my game", -1L);
+		cases.put("Restart scheduled at 4:00 AM", -1L);
+		cases.put("Welcome back! 5 players online", -1L);
+		int bad = 0;
+		for (var c : cases.entrySet()) {
+			long got = com.nevin.twizkit.feature.RestartCountdown.parseSeconds(c.getKey());
+			if (got != c.getValue()) {
+				bad++;
+				TwizKit.LOGGER.warn("restart phrase \"{}\" gave {} not {}", c.getKey(), got, c.getValue());
+			}
+		}
+		TwizKit.LOGGER.info("SELFTEST restart phrases: {} of {} right -> {}", cases.size() - bad, cases.size(), bad == 0 ? "PASS" : "FAIL");
 	}
 
 	private static final String TEST_SERVER = "127.0.0.1:25599";

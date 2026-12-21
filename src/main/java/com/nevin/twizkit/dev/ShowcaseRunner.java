@@ -268,7 +268,12 @@ public final class ShowcaseRunner {
 				cmd(mc, "tp @s ~ ~ ~ ~ 50");
 			}
 			case 380 -> shot(mc, "10_outline");
-			case 400 -> {
+			case 390 -> {
+				cmd(mc, "tp @s ~ ~ ~ ~ 0");
+				mc.gui.setScreen(new com.nevin.twizkit.gui.WorldMapScreen(null));
+			}
+			case 420 -> shot(mc, "11_world_map");
+			case 430 -> {
 				TwizKit.LOGGER.info("SHOWCASE DONE");
 				mc.stop();
 			}

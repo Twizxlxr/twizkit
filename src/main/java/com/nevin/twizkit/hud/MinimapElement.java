@@ -62,6 +62,8 @@ public class MinimapElement extends HudElement {
 		float yaw = mc.player.getYRot();
 		Minimap.updateTexture(mc, px, pz, yaw, rotate, round);
 		if (!round) {
+			// soft shadow and a thin frame
+			g.fill(1, 1, S + 3, S + 3, 0x50000000);
 			g.fill(-1, -1, S + 1, S + 1, 0xFF0E0F12);
 		}
 		g.blit(GuiPipeline.TEXTURED, Minimap.TEXTURE, 0, 0, 0, 0, S, S, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, 0xFFFFFFFF);

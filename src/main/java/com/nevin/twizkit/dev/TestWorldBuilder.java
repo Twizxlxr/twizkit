@@ -123,6 +123,13 @@ public final class TestWorldBuilder {
 						}
 					} else if (t == 235) {
 						shot(mc, "check_world_map");
+						if (mc.gui.screen() instanceof com.nevin.twizkit.gui.WorldMapScreen map) {
+							for (int k = 0; k < 3; k++) {
+								map.mouseScrolled(map.width / 2.0, map.height / 2.0, 0, -1);
+							}
+						}
+					} else if (t == 239) {
+						shot(mc, "check_world_map_far");
 						mc.gui.setScreen(null);
 					} else if (t == 240) {
 						com.nevin.twizkit.config.ConfigManager.get().minimap.rotate = false;
