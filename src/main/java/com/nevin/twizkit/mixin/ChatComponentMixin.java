@@ -60,7 +60,13 @@ public abstract class ChatComponentMixin implements ChatAccess {
 	public abstract int getLinesPerPage();
 
 	@ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true)
-	private Component twizkit$decorate(Component contents) {
+	private Component twizkit$decorate(Component contents, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) net.minecraft.client.multiplayer.chat.GuiMessageSource source) {
+		// server messages may announce a restart; player messages may mention you
+		if (source == net.minecraft.client.multiplayer.chat.GuiMessageSource.PLAYER) {
+			com.nevin.twizkit.feature.AwayAlerts.onPlayerMessage(contents.getString());
+		} else if (source == net.minecraft.client.multiplayer.chat.GuiMessageSource.SYSTEM_SERVER) {
+			com.nevin.twizkit.feature.RestartCountdown.onServerMessage(contents.getString());
+		}
 		return ChatTweaks.decorate(contents, this);
 	}
 

@@ -149,6 +149,17 @@ public final class Pages {
 										c -> c.serverList.autoRefresh, (c, v) -> c.serverList.autoRefresh = v),
 								new BoolOption("Online Alert", "A pop-up and a ding when a server that was down comes back online.",
 										c -> c.serverList.alert, (c, v) -> c.serverList.alert = v))
+						.group("Server Helpers",
+								new BoolOption("Tabbed-Out Alerts", "While Minecraft is in the background: your taskbar flashes and Windows shows a notification if you take damage, get low on health, are mentioned in chat, or the server is about to restart.",
+										c -> c.helpers.awayAlerts, (c, v) -> c.helpers.awayAlerts = v),
+								new BoolOption("Restart Countdown", "Spots restart warnings in chat and shows a countdown on screen, with a ding at 1 minute and 10 seconds. Move it in HUD Layout.",
+										c -> c.helpers.restartCountdown, (c, v) -> c.helpers.restartCountdown = v),
+								new BoolOption("Chest Memory", "Remembers what's in the chests, barrels, shulker boxes and ender chest you open, so you can search for items. Press H to search.",
+										c -> c.helpers.chestMemory, (c, v) -> c.helpers.chestMemory = v),
+								new ButtonOption("Find Item", "Search the containers you've opened on this server or world. Key: H.",
+										"Search", () -> mc.gui.setScreen(new ChestSearchScreen(screen))),
+								new ButtonOption("Forget Chests Here", "Clears the remembered containers for this server or world.",
+										"Forget All", com.nevin.twizkit.feature.ChestMemory::forgetHere))
 						.group("Screenshots",
 								new ButtonOption("Screenshot Gallery", "Browse, copy, crop and delete your screenshots. Key: F7.",
 										"Open Gallery", () -> mc.gui.setScreen(new ScreenshotGalleryScreen(screen))),

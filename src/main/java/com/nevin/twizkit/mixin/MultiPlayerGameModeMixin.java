@@ -60,6 +60,7 @@ public abstract class MultiPlayerGameModeMixin {
 
 	@Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
 	private void twizkit$stopUseOnBlock(LocalPlayer player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
+		com.nevin.twizkit.feature.ChestMemory.onUseBlock(hit.getBlockPos());
 		if (DurabilityWatch.blocks(player, hand)) {
 			cir.setReturnValue(InteractionResult.FAIL);
 		}

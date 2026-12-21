@@ -395,6 +395,54 @@ public final class AuditRunner {
 					SettingsScreen.presetPage("HUD");
 					mc.gui.setScreen(new SettingsScreen(null));
 				}
+				case 44 -> {
+					mc.gui.setScreen(null);
+					String chest = (baseX + 4) + " " + baseY + " " + (baseZ + 2);
+					c.sendCommand("setblock " + chest + " minecraft:chest");
+					c.sendCommand("item replace block " + chest + " container.0 with minecraft:diamond 18");
+					c.sendCommand("item replace block " + chest + " container.1 with minecraft:shulker_box[container=[{slot:0,item:{id:\"minecraft:diamond\",count:5}}]]");
+					c.sendCommand("item replace block " + chest + " container.2 with minecraft:iron_ingot 40");
+					c.sendCommand("tp @s " + (baseX + 2.5) + " " + baseY + " " + (baseZ + 2.5) + " -90 20");
+				}
+				case 45 -> {
+					// open it the way a player does
+					net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(baseX + 4, baseY, baseZ + 2);
+					mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+							new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
+				}
+				case 46 -> {
+					String open = mc.gui.screen() == null ? "nothing" : mc.gui.screen().getClass().getSimpleName();
+					mc.player.closeContainer();
+					var found = com.nevin.twizkit.feature.ChestMemory.search("diamond");
+					int total = found.stream().mapToInt(com.nevin.twizkit.feature.ChestMemory.Result::total).sum();
+					TwizKit.LOGGER.info("SELFTEST chest memory: opened {} diamonds found={} -> {}", open, total, total == 23 ? "PASS" : "FAIL");
+					var search = new com.nevin.twizkit.gui.ChestSearchScreen(null);
+					mc.gui.setScreen(search);
+					search.setQuery("diamond");
+				}
+				case 47 -> {
+					mc.gui.setScreen(null);
+					c.sendCommand("tp @s " + (baseX + 0.5) + " " + baseY + " " + (baseZ - 8.5) + " 0 10");
+				}
+				case 48 -> {
+					var found = com.nevin.twizkit.feature.ChestMemory.search("iron");
+					if (!found.isEmpty()) {
+						com.nevin.twizkit.feature.ChestMemory.show(found.getFirst().locations().getFirst().container(), found.getFirst().name());
+					}
+					mc.gui.hud.getChat().addServerSystemMessage(net.minecraft.network.chat.Component.literal("[Server] Restarting in 5 minutes!"));
+					long left = com.nevin.twizkit.feature.RestartCountdown.secondsLeft();
+					TwizKit.LOGGER.info("SELFTEST restart countdown: {}s -> {}", left, left > 290 && left <= 300 ? "PASS" : "FAIL");
+				}
+				case 49 -> {
+					System.setProperty("twizkit.awayTest", "true");
+					c.sendCommand("damage @s 2 minecraft:generic");
+					mc.gui.hud.getChat().addPlayerMessage(net.minecraft.network.chat.Component.literal("<Steve> hey " + mc.getUser().getName() + " come here"), null, null);
+				}
+				case 50 -> {
+					int alerts = com.nevin.twizkit.feature.AwayAlerts.testCount;
+					System.clearProperty("twizkit.awayTest");
+					TwizKit.LOGGER.info("SELFTEST tabbed-out alerts: {} -> {}", alerts, alerts >= 2 ? "PASS" : "FAIL");
+				}
 				case 41 -> {
 					var f = new com.nevin.twizkit.config.ModConfig.FormatterSettings();
 					f.gradient = false;

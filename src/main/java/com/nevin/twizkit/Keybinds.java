@@ -25,6 +25,7 @@ public final class Keybinds {
 	public static final KeyMapping DURABILITY_OVERRIDE = add("key.twizkit.durability_override", InputConstants.KEY_LALT);
 	public static final KeyMapping SLOT_LOCK = add("key.twizkit.slot_lock", InputConstants.KEY_N);
 	public static final KeyMapping SCREENSHOTS = add("key.twizkit.screenshots", InputConstants.KEY_F7);
+	public static final KeyMapping FIND_ITEM = add("key.twizkit.find_item", InputConstants.KEY_H);
 	public static final KeyMapping WAYPOINT_ADD = add("key.twizkit.waypoint_add", InputConstants.KEY_B);
 	public static final KeyMapping WAYPOINT_LIST = add("key.twizkit.waypoint_list", InputConstants.KEY_U);
 	public static final KeyMapping LOOK_DETAILS = add("key.twizkit.look_details", InputConstants.KEY_LSHIFT);

@@ -17,6 +17,7 @@ public final class HudElements {
 		List<HudElement> list = new ArrayList<>(InfoOverlay.ELEMENTS);
 		list.add(ArmorHudElement.INSTANCE);
 		list.add(LookAtElement.INSTANCE);
+		list.add(RestartElement.INSTANCE);
 		return list;
 	}
 

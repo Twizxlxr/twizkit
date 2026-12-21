@@ -30,6 +30,7 @@ public class ModConfig {
 	public LoadingScreens loading = new LoadingScreens();
 	public ServerListSettings serverList = new ServerListSettings();
 	public ChatSettings chat = new ChatSettings();
+	public Helpers helpers = new Helpers();
 	public FormatterSettings formatter = new FormatterSettings();
 	/** Where each movable HUD piece sits, by id. Missing ids use their default spot. */
 	public Map<String, HudPos> hudPositions = new LinkedHashMap<>();
@@ -464,6 +465,13 @@ public class ModConfig {
 		public boolean obfuscated = false;
 		public com.nevin.twizkit.feature.TextFormat.Letters letters = com.nevin.twizkit.feature.TextFormat.Letters.NORMAL;
 		public com.nevin.twizkit.feature.TextFormat.Fonts font = com.nevin.twizkit.feature.TextFormat.Fonts.NORMAL;
+	}
+
+	public static class Helpers {
+		/** Taskbar flash and a Windows notification while Minecraft is in the background. */
+		public boolean awayAlerts = true;
+		public boolean restartCountdown = true;
+		public boolean chestMemory = true;
 	}
 
 	public static class Misc {

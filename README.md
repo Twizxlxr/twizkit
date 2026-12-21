@@ -36,6 +36,11 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 - Waypoints with in-world markers, plus an automatic death waypoint
 - Zoom with smooth scrolling and a second zoom level
 
+**Server helpers**
+- Find Item (H): remembers what's in the chests, barrels, shulker boxes and ender chest you open, and finds items again with a marker on the right chest
+- Restart countdown: spots restart warnings in chat and counts down on screen
+- Tabbed-out alerts: your taskbar flashes and Windows notifies you if you take damage, are mentioned in chat or the server is about to restart while Minecraft is in the background
+
 **Loading and servers**
 - Dark animated loading screens instead of the Mojang logo, each with its own look: a spinning ring at startup and on resource pack reloads, a signal pulse while connecting, little grass blocks building up while a world loads, with drifting particles, a progress bar and tips
 - Live server list: servers are re-checked quietly every few seconds (no flicker), so you don't have to press Refresh after a restart
@@ -67,6 +72,7 @@ All keys can be changed under TwizKit in Controls.
 | B | Add a waypoint |
 | U | Waypoint list |
 | F7 | Screenshot gallery |
+| H | Find an item in your chests |
 | Ctrl+F (in chat) | Search chat |
 | Left Shift | More look-at details |
 | Numpad 2 | Look at fluids |

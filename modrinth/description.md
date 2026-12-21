@@ -47,6 +47,11 @@ Open the settings with **J**, from Mod Menu, or with the TwizKit button in Optio
 - **Search** chat (Find button or Ctrl+F) and **right-click to copy** a message
 - **Text formatter** (Aa button): solid colours or **gradients**, a colour picker and presets, bold/italic/underline/strikethrough/magic, **fancy letters** (ᴛɪɴʏ ᴄᴀᴘꜱ, ⓒⓘⓡⓒⓛⓔⓓ, 𝓼𝓬𝓻𝓲𝓹𝓽, 𝖋𝖗𝖆𝖐𝖙𝖚𝖗...), Minecraft's own fonts and a symbol picker
 
+### 🧭 Server helpers
+- **Find Item (H)**: TwizKit remembers what's in every chest, barrel, shulker box and your ender chest when you open them. Search for an item and a marker shows you which chest it's in
+- **Restart countdown**: spots restart warnings in chat and counts down on screen, so a restart never catches you mid-flight
+- **Tabbed-out alerts**: while Minecraft is in the background, your taskbar flashes and Windows notifies you if you take damage, get low on health, are mentioned in chat or the server is about to restart
+
 ### 🔊 Sound
 - A **volume slider for every mob and world sound**, with search
 
@@ -78,6 +83,7 @@ Open the settings with **J**, from Mod Menu, or with the TwizKit button in Optio
 | B | Add a waypoint |
 | U | Waypoint list |
 | F7 | Screenshot gallery |
+| H | Find an item in your chests |
 | Left Shift | More look-at details |
 | Ctrl+F (in chat) | Search chat |
 

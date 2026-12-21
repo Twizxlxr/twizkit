@@ -45,6 +45,14 @@ public class TwizKit implements ClientModInitializer {
 		Hooks.tick("Look-at info", () -> com.nevin.twizkit.feature.LookAtInfo.tick(mc));
 		Hooks.tick("Waypoints", () -> com.nevin.twizkit.feature.Waypoints.tick(mc));
 		Hooks.tick("Screenshots", () -> com.nevin.twizkit.feature.Screenshots.tick(mc));
+		Hooks.tick("Restart countdown", () -> com.nevin.twizkit.feature.RestartCountdown.tick(mc));
+		Hooks.tick("Tabbed-out alerts", () -> com.nevin.twizkit.feature.AwayAlerts.tick(mc));
+		Hooks.tick("Chest memory", () -> com.nevin.twizkit.feature.ChestMemory.tick(mc));
+		while (Keybinds.FIND_ITEM.consumeClick()) {
+			if (mc.gui.screen() == null && mc.player != null) {
+				mc.gui.setScreen(new com.nevin.twizkit.gui.ChestSearchScreen(null));
+			}
+		}
 		while (Keybinds.WAYPOINT_ADD.consumeClick()) {
 			if (mc.gui.screen() == null && mc.player != null) {
 				mc.gui.setScreen(new com.nevin.twizkit.gui.WaypointEditScreen(null, com.nevin.twizkit.feature.Waypoints.create(mc), true));

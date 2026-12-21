@@ -46,6 +46,17 @@ public abstract class AbstractContainerScreenMixin extends Screen {
 	}
 
 	/** Recipe viewer: the item list's search box. */
+	/** Chest memory: note which block this screen belongs to, and store its contents when it closes. */
+	@Inject(method = "init", at = @At("TAIL"))
+	private void twizkit$chestOpened(CallbackInfo ci) {
+		com.nevin.twizkit.feature.ChestMemory.onScreenOpened();
+	}
+
+	@Inject(method = "removed", at = @At("HEAD"))
+	private void twizkit$chestClosed(CallbackInfo ci) {
+		com.nevin.twizkit.feature.ChestMemory.onScreenClosed(this.menu);
+	}
+
 	@Inject(method = "init", at = @At("TAIL"))
 	private void twizkit$addSearch(CallbackInfo ci) {
 		this.twizkit$search = null;

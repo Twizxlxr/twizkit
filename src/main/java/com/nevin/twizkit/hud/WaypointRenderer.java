@@ -45,7 +45,22 @@ public final class WaypointRenderer {
 		String dimension = Waypoints.currentDimension(mc);
 
 		List<OnScreen> shown = new ArrayList<>();
-		for (Waypoints.Waypoint w : Waypoints.here()) {
+		List<Waypoints.Waypoint> all = new ArrayList<>(Waypoints.here());
+		// a chest picked in Find Item gets a temporary gold marker
+		Waypoints.Waypoint chest = null;
+		var highlight = com.nevin.twizkit.feature.ChestMemory.highlight;
+		if (highlight != null && highlight.dimension().equals(dimension)) {
+			chest = new Waypoints.Waypoint();
+			chest.name = highlight.label();
+			chest.symbol = "!";
+			chest.color = 0xFFFFB020;
+			chest.x = highlight.pos().getX();
+			chest.y = highlight.pos().getY() - 1;
+			chest.z = highlight.pos().getZ();
+			chest.dimension = dimension;
+			all.add(chest);
+		}
+		for (Waypoints.Waypoint w : all) {
 			if (!w.visible || !w.dimension.equals(dimension)) {
 				continue;
 			}
@@ -100,7 +115,7 @@ public final class WaypointRenderer {
 		// far ones first so nearer markers are drawn on top
 		for (int i = placed.size() - 1; i >= 0; i--) {
 			OnScreen s = placed.get(i);
-			draw(g, mc.font, s, scale, c, s == named);
+			draw(g, mc.font, s, scale, c, s == named || s.waypoint() == chest);
 		}
 	}
 
