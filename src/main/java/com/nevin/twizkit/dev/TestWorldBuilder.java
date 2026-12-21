@@ -108,12 +108,16 @@ public final class TestWorldBuilder {
 						mc.player.connection.sendCommand("tp @s ~-153 ~18 ~-50 0 40");
 					} else if (t == 120) {
 						shot(mc, "check_library");
+						com.nevin.twizkit.config.ConfigManager.get().minimap.rotate = true;
+						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = com.nevin.twizkit.config.ModConfig.MapShape.SQUARE;
 						mc.player.connection.sendCommand("tp @s ~250 ~ ~ 90 30");
 					} else if (t == 200) {
 						shot(mc, "check_edge");
 						mc.player.connection.sendCommand("tp @s ~-97 ~-18 ~50 180 0");
 						mc.player.connection.sendCommand("gamemode survival");
 					} else if (t == 240) {
+						com.nevin.twizkit.config.ConfigManager.get().minimap.rotate = false;
+						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = com.nevin.twizkit.config.ModConfig.MapShape.ROUND;
 						TwizKit.LOGGER.info("TESTWORLD CHECK DONE");
 						mc.stop();
 					}

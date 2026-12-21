@@ -48,6 +48,10 @@ public class TwizKit implements ClientModInitializer {
 		Hooks.tick("Restart countdown", () -> com.nevin.twizkit.feature.RestartCountdown.tick(mc));
 		Hooks.tick("Tabbed-out alerts", () -> com.nevin.twizkit.feature.AwayAlerts.tick(mc));
 		Hooks.tick("Chest memory", () -> com.nevin.twizkit.feature.ChestMemory.tick(mc));
+		Hooks.tick("Minimap", () -> com.nevin.twizkit.feature.Minimap.tick(mc));
+		while (Keybinds.MINIMAP_ZOOM.consumeClick()) {
+			com.nevin.twizkit.feature.Minimap.cycleZoom();
+		}
 		while (Keybinds.FIND_ITEM.consumeClick()) {
 			if (mc.gui.screen() == null && mc.player != null) {
 				mc.gui.setScreen(new com.nevin.twizkit.gui.ChestSearchScreen(null));

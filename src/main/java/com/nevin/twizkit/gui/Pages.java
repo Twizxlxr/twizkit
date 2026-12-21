@@ -79,6 +79,13 @@ public final class Pages {
 										c -> c.armorHud.enabled, (c, v) -> c.armorHud.enabled = v),
 								new EnumOption<>("Durability", "How armor durability is shown.",
 										DurabilityDisplay.values(), e -> e.label, c -> c.armorHud.durabilityDisplay, (c, v) -> c.armorHud.durabilityDisplay = v))
+						.group("Minimap",
+								new BoolOption("Minimap", "A small surface map in the corner: no caves and no mobs, so it's fine on any server. Shows your waypoints. Press M to zoom; move it in HUD Layout.",
+										c -> c.minimap.enabled, (c, v) -> c.minimap.enabled = v),
+								new EnumOption<>("Shape", "Round or square.",
+										ModConfig.MapShape.values(), e -> e.label, c -> c.minimap.shape, (c, v) -> c.minimap.shape = v),
+								new BoolOption("Turn With You", "The map turns so the way you face is always up. Off: north is always up.",
+										c -> c.minimap.rotate, (c, v) -> c.minimap.rotate = v))
 						.group("Look-at Info",
 								new BoolOption("Look-at Info", "A panel showing the block or creature you're looking at. Hold Left Shift for more detail.",
 										c -> c.lookAt.enabled, (c, v) -> c.lookAt.enabled = v)),

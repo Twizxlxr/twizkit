@@ -31,6 +31,7 @@ public class ModConfig {
 	public ServerListSettings serverList = new ServerListSettings();
 	public ChatSettings chat = new ChatSettings();
 	public Helpers helpers = new Helpers();
+	public MinimapSettings minimap = new MinimapSettings();
 	public FormatterSettings formatter = new FormatterSettings();
 	/** Where each movable HUD piece sits, by id. Missing ids use their default spot. */
 	public Map<String, HudPos> hudPositions = new LinkedHashMap<>();
@@ -465,6 +466,23 @@ public class ModConfig {
 		public boolean obfuscated = false;
 		public com.nevin.twizkit.feature.TextFormat.Letters letters = com.nevin.twizkit.feature.TextFormat.Letters.NORMAL;
 		public com.nevin.twizkit.feature.TextFormat.Fonts font = com.nevin.twizkit.feature.TextFormat.Fonts.NORMAL;
+	}
+
+	public enum MapShape {
+		ROUND("Round"), SQUARE("Square");
+
+		public final String label;
+
+		MapShape(String label) {
+			this.label = label;
+		}
+	}
+
+	public static class MinimapSettings {
+		public boolean enabled = true;
+		public MapShape shape = MapShape.ROUND;
+		/** Turn the map so the way you face is up; off keeps north up. */
+		public boolean rotate = false;
 	}
 
 	public static class Helpers {

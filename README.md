@@ -32,6 +32,7 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 - Recipe viewer: search any item and see how to craft, smelt, smith or brew it (vanilla recipes)
 
 **World**
+- Surface-only minimap in vanilla map colours (round or square, north-up or turning with you, M to zoom), with your waypoints. No caves or mobs, so it's fine on any server
 - Look-at info: what block or mob you're looking at, with extra details
 - Waypoints with in-world markers, plus an automatic death waypoint
 - Zoom with smooth scrolling and a second zoom level
@@ -73,6 +74,7 @@ All keys can be changed under TwizKit in Controls.
 | U | Waypoint list |
 | F7 | Screenshot gallery |
 | H | Find an item in your chests |
+| M | Minimap zoom |
 | Ctrl+F (in chat) | Search chat |
 | Left Shift | More look-at details |
 | Numpad 2 | Look at fluids |

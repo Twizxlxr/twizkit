@@ -18,6 +18,7 @@ public final class HudElements {
 		list.add(ArmorHudElement.INSTANCE);
 		list.add(LookAtElement.INSTANCE);
 		list.add(RestartElement.INSTANCE);
+		list.add(MinimapElement.INSTANCE);
 		return list;
 	}
 

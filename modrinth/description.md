@@ -38,7 +38,8 @@ Open the settings with **J**, from Mod Menu, or with the TwizKit button in Optio
 - **Slot lock**: lock items so they can't be dropped or moved (N over a slot)
 - **Recipe viewer**: search any item next to your inventory and see how to craft, smelt, smith or brew it (vanilla recipes)
 
-### 🗺️ Waypoints and zoom
+### 🗺️ Minimap, waypoints and zoom
+- **Surface minimap** in vanilla map colours: round or square, north-up or turning with you, with your waypoints on it. No caves, no mobs, so it's fine on any server
 - **Waypoints** with in-world markers and a list, plus an automatic **death waypoint**
 - **Zoom** with smooth animation, scroll to zoom further, and a second zoom level
 
@@ -84,6 +85,7 @@ Open the settings with **J**, from Mod Menu, or with the TwizKit button in Optio
 | U | Waypoint list |
 | F7 | Screenshot gallery |
 | H | Find an item in your chests |
+| M | Minimap zoom |
 | Left Shift | More look-at details |
 | Ctrl+F (in chat) | Search chat |
 
