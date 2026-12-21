@@ -30,6 +30,9 @@ public class TwizKit implements ClientModInitializer {
 		if (System.getProperty("twizkit.showcase") != null) {
 			com.nevin.twizkit.dev.ShowcaseRunner.tick(mc);
 		}
+		if (System.getProperty("twizkit.testworld") != null) {
+			com.nevin.twizkit.dev.TestWorldBuilder.tick(mc);
+		}
 		while (Keybinds.FULLBRIGHT.consumeClick()) {
 			Fullbright.toggle(mc);
 		}

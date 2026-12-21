@@ -30,6 +30,13 @@ loom {
 			vmArg "-Dtwizkit.audit=true"
 			programArgs "--graphicsBackend", "opengl"
 		}
+		// "gradlew runTestWorld": builds "TwizKit Test World" in run/saves.
+		testWorld {
+			client()
+			name = "Test World"
+			vmArg "-Dtwizkit.testworld=true"
+			programArgs "--graphicsBackend", "opengl", "--width", "1600", "--height", "900"
+		}
 		// "gradlew runShowcase": clean screenshots of each feature for the Modrinth page.
 		showcase {
 			client()
