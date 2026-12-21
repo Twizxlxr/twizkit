@@ -1,0 +1,393 @@
+package com.nevin.twizkit.feature;
+
+import com.nevin.twizkit.TwizKit;
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.material.MapColor;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One-time import of Xaero's World Map data (xaero/world-map/...) into TwizKit's world map, for the server or
+ * world and dimension you're in. Reads Xaero's region files (format version 8.x) and turns each block into its
+ * vanilla map colour. Only fills places TwizKit hasn't mapped itself, so your own newer exploring wins.
+ */
+public final class XaeroImport {
+	private static final Path XAERO = FabricLoader.getInstance().getGameDir().resolve("xaero").resolve("world-map");
+	private static final Pattern REGION_FILE = Pattern.compile("(-?\\d+)_(-?\\d+)\\.zip");
+	private static final String DONE_MARKER = ".xaero-imported";
+	private static final Map<String, Integer> COLORS = new HashMap<>();
+
+	private static volatile String status = "";
+	private static volatile long statusUntil;
+	private static volatile boolean running;
+
+	private XaeroImport() {
+	}
+
+	public static String status() {
+		return running || System.currentTimeMillis() < statusUntil ? status : "";
+	}
+
+	/** Xaero folder for the server or world you're in, if there is one. */
+	private static @Nullable Path serverFolder(String context) {
+		List<String> names = new ArrayList<>();
+		if (context.startsWith("server:")) {
+			String address = context.substring(7);
+			names.add("Multiplayer_" + address);
+			names.add("Multiplayer_" + address.replace(':', '_'));
+		} else if (context.startsWith("world:")) {
+			names.add(context.substring(6));
+		}
+		for (String name : names) {
+			Path dir = XAERO.resolve(name);
+			if (Files.isDirectory(dir)) {
+				return dir;
+			}
+		}
+		return null;
+	}
+
+	/** Xaero's folder name for a dimension: "null" for the Overworld, DIM1 for the End, namespace$path otherwise. */
+	private static String dimensionFolder(String dimension) {
+		return switch (dimension) {
+			case "minecraft:overworld" -> "null";
+			case "minecraft:the_end" -> "DIM1";
+			case "minecraft:the_nether" -> "DIM-1";
+			default -> dimension.replace(':', '$');
+		};
+	}
+
+	/** The folder of region files: the default multiworld, or the one with the most map. */
+	private static @Nullable Path regionFolder(String context, String dimension) {
+		Path server = serverFolder(context);
+		if (server == null) {
+			return null;
+		}
+		Path dim = server.resolve(dimensionFolder(dimension));
+		if (!Files.isDirectory(dim)) {
+			return null;
+		}
+		Path best = dim.resolve("mw$default");
+		if (count(best) > 0) {
+			return best;
+		}
+		// otherwise the folder with the most map, ignoring Xaero's cache
+		try (Stream<Path> worlds = Files.list(dim)) {
+			return worlds.filter(Files::isDirectory).filter(p -> !p.getFileName().toString().equals("cache"))
+					.filter(p -> count(p) > 0).max((a, b) -> Long.compare(count(a), count(b))).orElse(null);
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	private static long count(Path dir) {
+		if (!Files.isDirectory(dir)) {
+			return 0;
+		}
+		try (Stream<Path> files = Files.list(dir)) {
+			return files.filter(p -> p.getFileName().toString().endsWith(".zip")).count();
+		} catch (IOException e) {
+			return 0;
+		}
+	}
+
+	/** Is there Xaero map data here that hasn't been imported yet? */
+	public static boolean available() {
+		Minecraft mc = Minecraft.getInstance();
+		if (running || mc.level == null || !Minimap.hasSurface(mc.level)) {
+			return running;
+		}
+		String context = SlotLock.context();
+		String dimension = Waypoints.currentDimension(mc);
+		Path folder = regionFolder(context, dimension);
+		return folder != null && !Files.exists(MapStore.folderFor(context, dimension).resolve(DONE_MARKER));
+	}
+
+	public static void start() {
+		Minecraft mc = Minecraft.getInstance();
+		if (running || mc.level == null) {
+			return;
+		}
+		String context = SlotLock.context();
+		String dimension = Waypoints.currentDimension(mc);
+		Path source = regionFolder(context, dimension);
+		if (source == null) {
+			return;
+		}
+		running = true;
+		status = "Importing Xaero map...";
+		Thread thread = new Thread(() -> run(source, context, dimension), "TwizKit Xaero import");
+		thread.setDaemon(true);
+		thread.start();
+	}
+
+	private static void run(Path source, String context, String dimension) {
+		int done = 0;
+		int imported = 0;
+		try {
+			List<Path> files;
+			try (Stream<Path> list = Files.list(source)) {
+				files = list.filter(p -> REGION_FILE.matcher(p.getFileName().toString()).matches()).toList();
+			}
+			for (Path zip : files) {
+				Matcher m = REGION_FILE.matcher(zip.getFileName().toString());
+				m.matches();
+				int rx = Integer.parseInt(m.group(1));
+				int rz = Integer.parseInt(m.group(2));
+				int[] colors = readZip(zip);
+				if (colors != null) {
+					MapStore.importRegion(context, dimension, rx, rz, colors);
+					imported++;
+				}
+				done++;
+				status = "Importing Xaero map: " + done + " / " + files.size();
+			}
+			if (imported > 0) {
+				Path marker = MapStore.folderFor(context, dimension).resolve(DONE_MARKER);
+				Files.createDirectories(marker.getParent());
+				Files.writeString(marker, "Imported " + imported + " regions from " + source);
+			}
+			status = "Xaero map imported: " + imported + " regions";
+			TwizKit.LOGGER.info("Imported {} Xaero map regions from {}", imported, source);
+		} catch (Exception e) {
+			status = "Xaero import failed: " + e.getMessage();
+			TwizKit.LOGGER.warn("Xaero import failed", e);
+		} finally {
+			statusUntil = System.currentTimeMillis() + 15_000;
+			running = false;
+		}
+	}
+
+	public static int @Nullable [] readZip(Path zip) {
+		try (ZipInputStream in = new ZipInputStream(new BufferedInputStream(Files.newInputStream(zip)))) {
+			ZipEntry entry;
+			while ((entry = in.getNextEntry()) != null) {
+				if (entry.getName().equals("region.xaero")) {
+					return decode(in);
+				}
+			}
+		} catch (Exception e) {
+			TwizKit.LOGGER.warn("Skipping Xaero region {}: {}", zip.getFileName(), e.toString());
+		}
+		return null;
+	}
+
+	// ---------------------------------------------------------------- Xaero's region format
+
+	/**
+	 * Decodes one region (512x512 blocks) into map colours. Layout: 0xFF and a version int, then groups of
+	 * 4x4 chunks (a byte with x and z), each chunk either -1 or 16x16 pixels, each pixel a flags int followed by
+	 * the block (from a palette or as NBT), heights, overlays (like water) and the biome.
+	 */
+	static int @Nullable [] decode(InputStream raw) throws IOException {
+		DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
+		int first = in.read();
+		if (first != 255) {
+			return null; // very old format without a version
+		}
+		int version = in.readInt();
+		int minor = version & 0xFFFF;
+		int major = version >> 16 & 0xFFFF;
+		if (major == 2 && minor >= 5) {
+			in.read();
+		}
+		if (minor > 8 || major > 8 || major < 4) {
+			return null; // a format this importer doesn't know
+		}
+		List<String> palette = new ArrayList<>();
+		List<String> biomes = new ArrayList<>();
+		int[] colors = new int[MapStore.REGION * MapStore.REGION];
+		short[] heights = new short[MapStore.REGION * MapStore.REGION];
+		boolean[] water = new boolean[MapStore.REGION * MapStore.REGION];
+		byte[] depth = new byte[MapStore.REGION * MapStore.REGION];
+		int[] pixel = new int[4];
+		while (true) {
+			int c = in.read();
+			if (c == -1) {
+				break;
+			}
+			int tx = c >> 4;
+			int tz = c & 15;
+			for (int i = 0; i < 4; i++) {
+				for (int j = 0; j < 4; j++) {
+					int firstParams = in.readInt();
+					if (firstParams == -1) {
+						continue;
+					}
+					for (int x = 0; x < 16; x++) {
+						for (int z = 0; z < 16; z++) {
+							int params = x == 0 && z == 0 ? firstParams : in.readInt();
+							readPixel(in, params, minor, major, palette, biomes, pixel);
+							int bx = tx * 64 + i * 16 + x;
+							int bz = tz * 64 + j * 16 + z;
+							if (bx < 0 || bx >= MapStore.REGION || bz < 0 || bz >= MapStore.REGION) {
+								continue;
+							}
+							int index = bz * MapStore.REGION + bx;
+							colors[index] = pixel[0];
+							heights[index] = (short) pixel[1];
+							water[index] = pixel[2] == 1;
+							depth[index] = (byte) Math.min(127, Math.max(0, pixel[3]));
+						}
+					}
+					if (minor >= 4) {
+						in.read();
+					}
+					if (minor >= 6) {
+						in.readInt();
+						if (minor >= 7) {
+							in.read();
+						}
+					}
+				}
+			}
+		}
+		// shade like a vanilla map: compare each block with the one to the north
+		for (int z = 0; z < MapStore.REGION; z++) {
+			for (int x = 0; x < MapStore.REGION; x++) {
+				int index = z * MapStore.REGION + x;
+				int base = colors[index];
+				if (base == 0) {
+					continue;
+				}
+				MapColor color = MapColor.byId(base);
+				MapColor.Brightness brightness;
+				if (water[index]) {
+					int d = depth[index];
+					brightness = d < 2 ? MapColor.Brightness.HIGH : d < 5 ? MapColor.Brightness.NORMAL : MapColor.Brightness.LOW;
+				} else {
+					int north = z > 0 && colors[index - MapStore.REGION] != 0 ? heights[index - MapStore.REGION] : heights[index];
+					brightness = heights[index] > north ? MapColor.Brightness.HIGH : heights[index] < north ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
+				}
+				colors[index] = color.calculateARGBColor(brightness);
+			}
+		}
+		return colors;
+	}
+
+	/**
+	 * Reads one pixel. Out: [0] map colour id (0 = nothing), [1] height, [2] 1 if under water, [3] water depth.
+	 */
+	private static void readPixel(DataInputStream in, int p, int minor, int major, List<String> palette, List<String> biomes, int[] out)
+			throws IOException {
+		String block;
+		if ((p & 1) != 0) {
+			if ((p & 0x200000) != 0) {
+				block = name(NbtIo.read(in));
+				palette.add(block);
+			} else {
+				block = palette.get(in.readInt());
+			}
+		} else {
+			block = "minecraft:grass_block";
+		}
+		int height;
+		if ((p & 64) != 0) {
+			height = in.read();
+		} else {
+			int shift = minor >= 4 ? 25 : 24;
+			height = (p >> 12 & 255) | ((p >> shift & 15) << 8);
+			height = height << 20 >> 20;
+		}
+		int top = minor >= 4 && (p & 0x1000000) != 0 ? in.read() : height;
+		String overlay = null;
+		if ((p & 2) != 0) {
+			int count = in.read();
+			for (int k = 0; k < count; k++) {
+				String state = readOverlay(in, minor, major, palette);
+				if (overlay == null) {
+					overlay = state;
+				}
+			}
+		}
+		// biome: only read past it
+		if ((p & 0x100000) != 0) {
+			if ((p & 0x400000) != 0) {
+				biomes.add((p & 0x800000) != 0 ? Integer.toString(in.readInt()) : in.readUTF());
+			} else {
+				in.readInt();
+			}
+		}
+		if (minor == 2 && (p & 16) != 0) {
+			in.read();
+		}
+		boolean underWater = overlay != null && overlay.equals("minecraft:water");
+		int colorId;
+		if (overlay != null && !underWater) {
+			colorId = colorId(overlay);
+			if (colorId == 0) {
+				colorId = colorId(block);
+			}
+		} else {
+			colorId = underWater ? MapColor.WATER.id : colorId(block);
+		}
+		out[0] = colorId;
+		out[1] = top;
+		out[2] = underWater ? 1 : 0;
+		out[3] = underWater ? Math.max(0, top - height) : 0;
+	}
+
+	private static String readOverlay(DataInputStream in, int minor, int major, List<String> palette) throws IOException {
+		int op = in.readInt();
+		String state;
+		if ((op & 1) != 0) {
+			if ((op & 1024) != 0) {
+				state = name(NbtIo.read(in));
+				palette.add(state);
+			} else {
+				state = palette.get(in.readInt());
+			}
+		} else {
+			state = "minecraft:water";
+		}
+		if (minor < 1 && (op & 2) != 0) {
+			in.readInt();
+		}
+		if ((op & 4) != 0) {
+			in.readInt();
+		}
+		if (minor < 8 && (op & 8) != 0) {
+			in.readInt();
+		}
+		return state;
+	}
+
+	private static String name(CompoundTag tag) {
+		return tag.getStringOr("Name", tag.getStringOr("id", "minecraft:air"));
+	}
+
+	/** Vanilla map colour id of a block (0 for air and unknown blocks). */
+	private static int colorId(String block) {
+		synchronized (COLORS) {
+			return COLORS.computeIfAbsent(block, id -> {
+				Identifier key = Identifier.tryParse(id);
+				if (key == null || !BuiltInRegistries.BLOCK.containsKey(key)) {
+					return 0;
+				}
+				var state = BuiltInRegistries.BLOCK.getValue(key).defaultBlockState();
+				return state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).id;
+			});
+		}
+	}
+}

@@ -15,6 +15,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
+	/** Save the explored map before leaving a world or closing the game. */
+	@Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("HEAD"))
+	private void twizkit$saveMapOnLeave(CallbackInfo ci) {
+		com.nevin.twizkit.feature.MapStore.flush();
+	}
+
+	@Inject(method = "stop", at = @At("HEAD"))
+	private void twizkit$saveMapOnQuit(CallbackInfo ci) {
+		com.nevin.twizkit.feature.MapStore.flush();
+	}
+
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void twizkit$endTick(CallbackInfo ci) {
 		TwizKit.onEndTick((Minecraft) (Object) this);

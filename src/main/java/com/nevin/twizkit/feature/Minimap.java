@@ -79,12 +79,17 @@ public final class Minimap {
 			chunks.clear();
 			cachedFor = level;
 		}
-		if (!enabled() || level == null || mc.player == null || !hasSurface(level)) {
+		boolean record = ConfigManager.get().minimap.worldMap;
+		if (!(enabled() || record) || level == null || mc.player == null || !hasSurface(level)) {
 			return;
 		}
 		// refresh the chunks nearest you first: missing ones, then ones older than a few seconds
 		ChunkPos centre = mc.player.chunkPosition();
 		int reach = (int) Math.ceil(radiusBlocks() * 1.5 / 16) + 1;
+		if (record) {
+			// the world map remembers everything loaded around you
+			reach = Math.max(reach, Math.min(mc.options.getEffectiveRenderDistance(), 16));
+		}
 		long now = System.currentTimeMillis();
 		int done = 0;
 		int budget = CHUNKS_PER_TICK;
@@ -106,6 +111,9 @@ public final class Minimap {
 						int[] colors = colors(level, cx, cz);
 						if (colors != null) {
 							chunks.put(key, new ChunkColors(colors, now));
+							if (record) {
+								MapStore.putChunk(cx, cz, colors);
+							}
 						}
 						done++;
 					}
@@ -114,7 +122,8 @@ public final class Minimap {
 		}
 		// forget chunks far away
 		if (chunks.size() > 2000) {
-			chunks.keySet().removeIf(key -> Math.abs(ChunkPos.getX(key) - centre.x()) > reach + 8 || Math.abs(ChunkPos.getZ(key) - centre.z()) > reach + 8);
+			int keep = reach + 8;
+			chunks.keySet().removeIf(key -> Math.abs(ChunkPos.getX(key) - centre.x()) > keep || Math.abs(ChunkPos.getZ(key) - centre.z()) > keep);
 		}
 	}
 

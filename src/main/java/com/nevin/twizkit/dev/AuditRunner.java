@@ -67,6 +67,7 @@ public final class AuditRunner {
 					}
 					mc.options.pauseOnLostFocus = false;
 					ScreenSelfTest.run();
+					xaeroSample(mc);
 					mc.gui.setScreen(new HudEditorScreen(null));
 					next(1);
 				}
@@ -482,6 +483,61 @@ public final class AuditRunner {
 			TwizKit.LOGGER.info("SELFTEST look-at scene {} -> {} {}", scene, info == null ? "nothing" : info.title().getString(),
 					info == null ? "" : info.lines().stream().map(l -> l instanceof com.nevin.twizkit.feature.LookAtInfo.Text tx ? tx.text().getString() : l.getClass().getSimpleName()).toList());
 			shot(mc, "look_" + scene);
+		}
+	}
+
+	/** Decodes the Xaero region files in run/xaero-sample and stitches them into one preview picture. */
+	private static void xaeroSample(Minecraft mc) {
+		java.nio.file.Path dir = mc.gameDirectory.toPath().resolve("xaero-sample");
+		if (!java.nio.file.Files.isDirectory(dir)) {
+			return;
+		}
+		try (var list = java.nio.file.Files.list(dir)) {
+			var zips = list.filter(p -> p.getFileName().toString().matches("-?\\d+_-?\\d+\\.zip")).toList();
+			int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+			java.util.Map<String, int[]> decoded = new java.util.LinkedHashMap<>();
+			long start = System.currentTimeMillis();
+			int filled = 0;
+			for (var zip : zips) {
+				String[] xz = zip.getFileName().toString().replace(".zip", "").split("_");
+				int rx = Integer.parseInt(xz[0]), rz = Integer.parseInt(xz[1]);
+				int[] colors = com.nevin.twizkit.feature.XaeroImport.readZip(zip);
+				if (colors == null) {
+					continue;
+				}
+				for (int c : colors) {
+					if (c != 0) {
+						filled++;
+					}
+				}
+				decoded.put(rx + "_" + rz, colors);
+				minX = Math.min(minX, rx); maxX = Math.max(maxX, rx); minZ = Math.min(minZ, rz); maxZ = Math.max(maxZ, rz);
+			}
+			TwizKit.LOGGER.info("SELFTEST xaero decode: {} of {} regions, {} blocks mapped, {} ms -> {}", decoded.size(), zips.size(), filled,
+					System.currentTimeMillis() - start, decoded.size() == zips.size() && filled > 0 ? "PASS" : "FAIL");
+			if (decoded.isEmpty()) {
+				return;
+			}
+			int step = 2;
+			int size = 512 / step;
+			try (var image = new com.mojang.blaze3d.platform.NativeImage((maxX - minX + 1) * size, (maxZ - minZ + 1) * size, true)) {
+				for (var entry : decoded.entrySet()) {
+					String[] xz = entry.getKey().split("_");
+					int ox = (Integer.parseInt(xz[0]) - minX) * size, oz = (Integer.parseInt(xz[1]) - minZ) * size;
+					int[] colors = entry.getValue();
+					for (int z = 0; z < size; z++) {
+						for (int x = 0; x < size; x++) {
+							int c = colors[(z * step) * 512 + x * step];
+							image.setPixel(ox + x, oz + z, c == 0 ? 0xFF202020 : c);
+						}
+					}
+				}
+				java.nio.file.Path out = mc.gameDirectory.toPath().resolve("screenshots/audit/xaero_preview.png");
+				java.nio.file.Files.createDirectories(out.getParent());
+				image.writeToFile(out);
+			}
+		} catch (Exception e) {
+			TwizKit.LOGGER.error("SELFTEST xaero decode crashed -> FAIL", e);
 		}
 	}
 

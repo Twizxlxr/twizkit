@@ -1,0 +1,271 @@
+package com.nevin.twizkit.gui;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.nevin.twizkit.Keybinds;
+import com.nevin.twizkit.feature.ChestMemory;
+import com.nevin.twizkit.feature.MapStore;
+import com.nevin.twizkit.feature.Minimap;
+import com.nevin.twizkit.feature.Waypoints;
+import com.nevin.twizkit.feature.XaeroImport;
+import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import org.jspecify.annotations.Nullable;
+
+/** Full-screen map of everywhere you've explored: drag to move, scroll to zoom, right-click for a waypoint. */
+public class WorldMapScreen extends Screen {
+	private static final float[] ZOOMS = {0.25F, 0.5F, 1F, 2F, 4F};
+	private static int zoom = 2;
+	private final @Nullable Screen parent;
+	private double centerX;
+	private double centerZ;
+	private boolean dragged;
+
+	public WorldMapScreen(@Nullable Screen parent) {
+		super(Component.literal("World Map"));
+		this.parent = parent;
+	}
+
+	@Override
+	protected void init() {
+		if (minecraft.player != null && centerX == 0 && centerZ == 0) {
+			centerX = minecraft.player.getX();
+			centerZ = minecraft.player.getZ();
+		}
+	}
+
+	private float scale() {
+		return ZOOMS[zoom];
+	}
+
+	private double worldX(double screenX) {
+		return centerX + (screenX - width / 2.0) / scale();
+	}
+
+	private double worldZ(double screenY) {
+		return centerZ + (screenY - height / 2.0) / scale();
+	}
+
+	private int screenX(double worldX) {
+		return (int) Math.round((worldX - centerX) * scale() + width / 2.0);
+	}
+
+	private int screenY(double worldZ) {
+		return (int) Math.round((worldZ - centerZ) * scale() + height / 2.0);
+	}
+
+	private record Button(int x, int y, int w, String label, Runnable action) {
+		boolean hit(double mx, double my) {
+			return mx >= x && mx < x + w && my >= y && my < y + 14;
+		}
+	}
+
+	private java.util.List<Button> buttons() {
+		java.util.List<Button> list = new java.util.ArrayList<>();
+		int x = width - 6;
+		String[] labels = XaeroImport.available() ? new String[] {"Close", "Centre", "Import Xaero Map"} : new String[] {"Close", "Centre"};
+		for (String label : labels) {
+			int w = font.width(label) + 10;
+			x -= w;
+			Runnable action = switch (label) {
+				case "Close" -> this::onClose;
+				case "Centre" -> () -> {
+					centerX = minecraft.player.getX();
+					centerZ = minecraft.player.getZ();
+				};
+				default -> XaeroImport::start;
+			};
+			list.add(new Button(x, 5, w, label, action));
+			x -= 4;
+		}
+		return list;
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mx = g.mouseX();
+		int my = g.mouseY();
+		g.fill(0, 0, width, height, 0xFF0E0F12);
+		if (minecraft.level == null || minecraft.player == null) {
+			return;
+		}
+		if (!Minimap.hasSurface(minecraft.level)) {
+			g.centeredText(font, Component.literal("No map here: this dimension has a roof"), width / 2, height / 2, 0xFF8A909C);
+		} else {
+			drawRegions(g);
+			drawMarkers(g, mx, my);
+		}
+
+		// top bar
+		g.fill(0, 0, width, 24, 0xC0101216);
+		String where = Waypoints.dimensionName(Waypoints.currentDimension(minecraft));
+		g.text(font, Component.literal("World Map  \u00b7  " + where), 8, 8, 0xFFE0E3EA);
+		for (Button b : buttons()) {
+			boolean hover = b.hit(mx, my);
+			g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + 14, hover ? 0xFF4A6C99 : 0xFF3D5A80);
+			g.centeredText(font, Component.literal(b.label()), b.x() + b.w() / 2, b.y() + 3, 0xFFFFFFFF);
+		}
+		String status = XaeroImport.status();
+		if (!status.isEmpty()) {
+			g.text(font, Component.literal(status), 8 + font.width("World Map  \u00b7  " + where) + 14, 8, 0xFFF2B872);
+		}
+
+		// bottom bar
+		g.fill(0, height - 18, width, height, 0xC0101216);
+		String cursor = String.format(Locale.ROOT, "X %d   Z %d", (int) Math.floor(worldX(mx)), (int) Math.floor(worldZ(my)));
+		g.text(font, Component.literal(cursor), 8, height - 13, 0xFFE0E3EA);
+		String help = "Drag to move \u00b7 Scroll to zoom \u00b7 Right-click: new waypoint";
+		g.text(font, Component.literal(help), width - 8 - font.width(help), height - 13, 0xFF8A909C);
+		super.extractRenderState(g);
+	}
+
+	private void drawRegions(GuiGraphicsExtractor g) {
+		int r0x = Math.floorDiv((int) Math.floor(worldX(0)), MapStore.REGION);
+		int r1x = Math.floorDiv((int) Math.floor(worldX(width)), MapStore.REGION);
+		int r0z = Math.floorDiv((int) Math.floor(worldZ(0)), MapStore.REGION);
+		int r1z = Math.floorDiv((int) Math.floor(worldZ(height)), MapStore.REGION);
+		for (int rx = r0x; rx <= r1x; rx++) {
+			for (int rz = r0z; rz <= r1z; rz++) {
+				MapStore.Region region = MapStore.region(rx, rz);
+				Identifier texture = MapStore.texture(minecraft, region);
+				if (texture == null) {
+					continue;
+				}
+				int x0 = screenX(rx * (double) MapStore.REGION);
+				int z0 = screenY(rz * (double) MapStore.REGION);
+				int x1 = screenX((rx + 1) * (double) MapStore.REGION);
+				int z1 = screenY((rz + 1) * (double) MapStore.REGION);
+				g.blit(GuiPipeline.TEXTURED, texture, x0, z0, 0, 0, x1 - x0, z1 - z0, MapStore.REGION, MapStore.REGION,
+						MapStore.REGION, MapStore.REGION, 0xFFFFFFFF);
+			}
+		}
+	}
+
+	private void drawMarkers(GuiGraphicsExtractor g, int mx, int my) {
+		String dimension = Waypoints.currentDimension(minecraft);
+		String hoverName = null;
+		int hx = 0;
+		int hy = 0;
+		for (Waypoints.Waypoint w : Waypoints.here()) {
+			if (!w.visible || !w.dimension.equals(dimension)) {
+				continue;
+			}
+			int x = screenX(w.x + 0.5);
+			int y = screenY(w.z + 0.5);
+			g.fill(x - 5, y - 5, x + 5, y + 5, 0xFF000000);
+			g.fill(x - 4, y - 4, x + 4, y + 4, w.color);
+			String symbol = w.symbolOrInitial();
+			g.centeredText(font, Component.literal(symbol), x, y - 3, brightness(w.color) > 0.6 ? 0xFF000000 : 0xFFFFFFFF);
+			if (Math.abs(mx - x) <= 5 && Math.abs(my - y) <= 5) {
+				hoverName = w.name + "  (" + w.x + " " + w.y + " " + w.z + ")";
+				hx = x;
+				hy = y;
+			}
+		}
+		var chest = ChestMemory.highlight;
+		if (chest != null && chest.dimension().equals(dimension)) {
+			int x = screenX(chest.pos().getX() + 0.5);
+			int y = screenY(chest.pos().getZ() + 0.5);
+			g.fill(x - 4, y - 4, x + 4, y + 4, 0xFF000000);
+			g.fill(x - 3, y - 3, x + 3, y + 3, 0xFFFFB020);
+		}
+		// you
+		int px = screenX(minecraft.player.getX());
+		int py = screenY(minecraft.player.getZ());
+		g.pose().pushMatrix();
+		g.pose().translate(px, py);
+		g.pose().rotate((float) Math.toRadians(minecraft.player.getYRot() + 180));
+		for (int row = 0; row < 8; row++) {
+			int half = row / 2;
+			g.fill(-half - 1, -4 + row - 1, half + 2, -4 + row + 1, 0xFF000000);
+		}
+		for (int row = 0; row < 7; row++) {
+			int half = row / 2;
+			g.fill(-half, -4 + row, half + 1, -4 + row + 1, 0xFFFFFFFF);
+		}
+		g.pose().popMatrix();
+		if (hoverName != null) {
+			int w = font.width(hoverName) + 8;
+			g.fill(hx + 8, hy - 6, hx + 8 + w, hy + 7, 0xE0101216);
+			g.text(font, Component.literal(hoverName), hx + 12, hy - 3, 0xFFFFFFFF);
+		}
+	}
+
+	private static float brightness(int argb) {
+		return (0.299F * ((argb >> 16) & 255) + 0.587F * ((argb >> 8) & 255) + 0.114F * (argb & 255)) / 255.0F;
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g) {
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		dragged = false;
+		if (event.isLeftMouse()) {
+			for (Button b : buttons()) {
+				if (b.hit(event.x(), event.y())) {
+					minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+					b.action().run();
+					return true;
+				}
+			}
+		}
+		if (event.isRightMouse() && event.y() > 24 && event.y() < height - 18 && minecraft.player != null) {
+			Waypoints.Waypoint w = Waypoints.create(minecraft);
+			w.x = (int) Math.floor(worldX(event.x()));
+			w.z = (int) Math.floor(worldZ(event.y()));
+			minecraft.gui.setScreen(new WaypointEditScreen(this, w, true));
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (event.isLeftMouse()) {
+			dragged = true;
+			centerX -= dx / scale();
+			centerZ -= dy / scale();
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+		// zoom around the cursor
+		double wx = worldX(mx);
+		double wz = worldZ(my);
+		zoom = Math.clamp(zoom + (scrollY > 0 ? 1 : -1), 0, ZOOMS.length - 1);
+		centerX = wx - (mx - width / 2.0) / scale();
+		centerZ = wz - (my - height / 2.0) / scale();
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (Keybinds.WORLD_MAP.matches(event)) {
+			onClose();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public void onClose() {
+		minecraft.gui.setScreen(parent);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}

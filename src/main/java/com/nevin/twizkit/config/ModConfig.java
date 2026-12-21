@@ -483,6 +483,8 @@ public class ModConfig {
 		public MapShape shape = MapShape.ROUND;
 		/** Turn the map so the way you face is up; off keeps north up. */
 		public boolean rotate = false;
+		/** Remember explored areas for the full-screen world map. */
+		public boolean worldMap = true;
 	}
 
 	public static class Helpers {

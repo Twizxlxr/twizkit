@@ -77,6 +77,11 @@ public abstract class OptionsMixin {
 				return;
 			}
 			String text = java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
+			// 1.8.0 had minimap zoom on M; M is the world map now and zoom moved to Z
+			if (text.contains("key_key.twizkit.minimap_zoom:key.keyboard.m\n") && !text.contains("key_key.twizkit.world_map")) {
+				text = text.replace("key_key.twizkit.minimap_zoom:key.keyboard.m\n", "key_key.twizkit.minimap_zoom:key.keyboard.z\n");
+				java.nio.file.Files.writeString(path, text, java.nio.charset.StandardCharsets.UTF_8);
+			}
 			if (text.contains("key_key.mymod.")) {
 				java.nio.file.Files.writeString(path, text.replace("key_key.mymod.", "key_key.twizkit."), java.nio.charset.StandardCharsets.UTF_8);
 				com.nevin.twizkit.TwizKit.LOGGER.info("Moved My Mod keybinds over to TwizKit");

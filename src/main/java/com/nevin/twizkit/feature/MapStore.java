@@ -1,0 +1,326 @@
+package com.nevin.twizkit.feature;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.nevin.twizkit.TwizKit;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.system.MemoryUtil;
+
+/**
+ * Everywhere you've explored, saved as one PNG per 512x512-block region (unexplored is transparent), in
+ * config/twizkit-map/&lt;server or world&gt;/&lt;dimension&gt;/r.X.Z.png. Filled from the minimap's chunk colours as you
+ * play, and from a Xaero import. Regions load in the background and save every 30 seconds and when you leave.
+ */
+public final class MapStore {
+	public static final int REGION = 512;
+	private static final int MAX_LOADED = 80;
+	private static final long SAVE_EVERY_MS = 30_000;
+	private static final Path ROOT = FabricLoader.getInstance().getConfigDir().resolve(TwizKit.ID + "-map");
+	private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "TwizKit map files");
+		t.setDaemon(true);
+		return t;
+	});
+
+	public static final class Region {
+		public final int rx;
+		public final int rz;
+		/** ARGB per block, row by row (z then x); 0 = not explored. */
+		public volatile int @Nullable [] pixels;
+		volatile boolean loading;
+		boolean dirty;
+		boolean textureDirty = true;
+		long lastUsed;
+		@Nullable TextureResources texture;
+		@Nullable Identifier textureId;
+
+		Region(int rx, int rz) {
+			this.rx = rx;
+			this.rz = rz;
+		}
+	}
+
+	private static final Map<Long, Region> regions = new ConcurrentHashMap<>();
+	private static @Nullable String folder;
+	private static long lastSave = System.currentTimeMillis();
+	private static @Nullable ByteBuffer upload;
+	private static int textureCounter;
+
+	private MapStore() {
+	}
+
+	private static long key(int rx, int rz) {
+		return ((long) rx << 32) | (rz & 0xFFFFFFFFL);
+	}
+
+	static String safe(String text) {
+		return text.replaceAll("[^A-Za-z0-9._-]", "_");
+	}
+
+	public static Path folderFor(String context, String dimension) {
+		return ROOT.resolve(safe(context)).resolve(safe(dimension));
+	}
+
+	private static Path file(Path dir, int rx, int rz) {
+		return dir.resolve("r." + rx + "." + rz + ".png");
+	}
+
+	/** Switches to the current server/world and dimension, saving and dropping the old one. */
+	public static void use(@Nullable String context, @Nullable String dimension) {
+		String next = context == null || dimension == null ? null : context + "|" + dimension;
+		if (next == null ? folder == null : next.equals(folder)) {
+			return;
+		}
+		flush();
+		Minecraft mc = Minecraft.getInstance();
+		for (Region region : regions.values()) {
+			release(mc, region);
+		}
+		regions.clear();
+		folder = next;
+	}
+
+	private static @Nullable Path currentDir() {
+		if (folder == null) {
+			return null;
+		}
+		String[] parts = folder.split("\\|", 2);
+		return folderFor(parts[0], parts[1]);
+	}
+
+	/** The region, loading it in the background if needed (pixels stay null until loaded). */
+	public static Region region(int rx, int rz) {
+		Region region = regions.computeIfAbsent(key(rx, rz), k -> new Region(rx, rz));
+		region.lastUsed = System.currentTimeMillis();
+		if (region.pixels == null && !region.loading) {
+			region.loading = true;
+			Path dir = currentDir();
+			IO.execute(() -> {
+				int[] pixels = dir == null ? new int[REGION * REGION] : read(file(dir, rx, rz));
+				// keep anything drawn while it was loading
+				int[] early = region.pixels;
+				if (early != null) {
+					for (int i = 0; i < pixels.length; i++) {
+						if (early[i] != 0) {
+							pixels[i] = early[i];
+						}
+					}
+				}
+				region.pixels = pixels;
+				region.textureDirty = true;
+				region.loading = false;
+			});
+		}
+		return region;
+	}
+
+	static int[] read(Path path) {
+		int[] pixels = new int[REGION * REGION];
+		if (!Files.isRegularFile(path)) {
+			return pixels;
+		}
+		try (InputStream in = Files.newInputStream(path); NativeImage image = NativeImage.read(in)) {
+			for (int z = 0; z < REGION && z < image.getHeight(); z++) {
+				for (int x = 0; x < REGION && x < image.getWidth(); x++) {
+					pixels[z * REGION + x] = image.getPixel(x, z);
+				}
+			}
+		} catch (Exception e) {
+			TwizKit.LOGGER.warn("Could not read map region {}", path, e);
+		}
+		return pixels;
+	}
+
+	static void write(Path path, int[] pixels) {
+		try (NativeImage image = new NativeImage(REGION, REGION, true)) {
+			for (int z = 0; z < REGION; z++) {
+				for (int x = 0; x < REGION; x++) {
+					image.setPixel(x, z, pixels[z * REGION + x]);
+				}
+			}
+			Files.createDirectories(path.getParent());
+			image.writeToFile(path);
+		} catch (Exception e) {
+			TwizKit.LOGGER.warn("Could not save map region {}", path, e);
+		}
+	}
+
+	/** New colours for one chunk, from the minimap. */
+	public static void putChunk(int cx, int cz, int[] argb) {
+		if (folder == null) {
+			return;
+		}
+		int rx = Math.floorDiv(cx * 16, REGION);
+		int rz = Math.floorDiv(cz * 16, REGION);
+		Region region = region(rx, rz);
+		int[] pixels = region.pixels;
+		if (pixels == null) {
+			// still loading: draw into a temporary array that gets merged in
+			synchronized (region) {
+				if (region.pixels == null) {
+					region.pixels = pixels = new int[REGION * REGION];
+				} else {
+					pixels = region.pixels;
+				}
+			}
+		}
+		int ox = Math.floorMod(cx * 16, REGION);
+		int oz = Math.floorMod(cz * 16, REGION);
+		for (int z = 0; z < 16; z++) {
+			System.arraycopy(argb, z * 16, pixels, (oz + z) * REGION + ox, 16);
+		}
+		region.dirty = true;
+		region.textureDirty = true;
+	}
+
+	/** Every tick: save now and then, and drop regions nobody has looked at for a while. */
+	public static void tick(Minecraft mc) {
+		String context = mc.level == null ? null : SlotLock.context();
+		String dimension = mc.level == null ? null : Waypoints.currentDimension(mc);
+		use(context, dimension);
+		long now = System.currentTimeMillis();
+		if (now - lastSave > SAVE_EVERY_MS) {
+			lastSave = now;
+			saveAll();
+		}
+		if (regions.size() > MAX_LOADED) {
+			List<Region> old = new ArrayList<>(regions.values());
+			old.sort(Comparator.comparingLong(r -> r.lastUsed));
+			for (int i = 0; i < old.size() - MAX_LOADED; i++) {
+				Region region = old.get(i);
+				if (region.loading) {
+					continue;
+				}
+				if (region.dirty) {
+					saveRegion(region);
+				}
+				release(mc, region);
+				regions.remove(key(region.rx, region.rz));
+			}
+		}
+	}
+
+	private static void saveRegion(Region region) {
+		Path dir = currentDir();
+		int[] pixels = region.pixels;
+		if (dir == null || pixels == null || region.loading) {
+			return;
+		}
+		region.dirty = false;
+		int[] copy = pixels.clone();
+		IO.execute(() -> write(file(dir, region.rx, region.rz), copy));
+	}
+
+	/** Saves everything and waits until it's on disk: for leaving a world or closing the game. */
+	public static void flush() {
+		saveAll();
+		try {
+			IO.submit(() -> {
+			}).get(15, java.util.concurrent.TimeUnit.SECONDS);
+		} catch (Exception e) {
+			TwizKit.LOGGER.warn("Map save did not finish in time", e);
+		}
+	}
+
+	public static void saveAll() {
+		for (Region region : regions.values()) {
+			if (region.dirty) {
+				saveRegion(region);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- textures for the world map screen
+
+	/** The region's texture, made or refreshed from its pixels; null while it's still loading. */
+	public static @Nullable Identifier texture(Minecraft mc, Region region) {
+		int[] pixels = region.pixels;
+		if (pixels == null) {
+			return null;
+		}
+		if (region.texture == null) {
+			try (NativeImage blank = new NativeImage(REGION, REGION, true)) {
+				region.texture = TextureResources.from2dImage(() -> "TwizKit map region", blank);
+			}
+			region.textureId = Identifier.fromNamespaceAndPath(TwizKit.ID, "map/" + (textureCounter++));
+			mc.getTextureManager().registerProvider(region.textureId, new ExternalTextureProvider(region.texture));
+			region.textureDirty = true;
+		}
+		if (region.textureDirty) {
+			region.textureDirty = false;
+			if (upload == null) {
+				upload = MemoryUtil.memAlloc(REGION * REGION * 4);
+			}
+			ByteBuffer buf = upload;
+			buf.clear();
+			for (int argb : pixels) {
+				buf.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
+			}
+			buf.flip();
+			RenderSystem.getDevice().createCommandEncoder().writeToTexture(region.texture.texture(), buf, 0, 0, 0, 0, REGION, REGION);
+		}
+		return region.textureId;
+	}
+
+	private static void release(Minecraft mc, Region region) {
+		if (region.texture != null) {
+			mc.getTextureManager().release(region.textureId);
+			region.texture.close();
+			region.texture = null;
+		}
+	}
+
+	/**
+	 * Adds imported map colours for a region, only where nothing is mapped yet. Merges into the loaded region if
+	 * it's open for this server/world and dimension, otherwise into the file. Called from the import thread.
+	 */
+	public static synchronized void importRegion(String context, String dimension, int rx, int rz, int[] imported) {
+		String target = context + "|" + dimension;
+		Region live = target.equals(folder) ? regions.get(key(rx, rz)) : null;
+		if (live != null && live.pixels != null && !live.loading) {
+			int[] pixels = live.pixels;
+			for (int i = 0; i < pixels.length; i++) {
+				if (pixels[i] == 0) {
+					pixels[i] = imported[i];
+				}
+			}
+			live.dirty = true;
+			live.textureDirty = true;
+			return;
+		}
+		Path path = file(folderFor(context, dimension), rx, rz);
+		int[] pixels = read(path);
+		for (int i = 0; i < pixels.length; i++) {
+			if (pixels[i] == 0) {
+				pixels[i] = imported[i];
+			}
+		}
+		write(path, pixels);
+	}
+
+	/** Region files saved for a server/world and dimension (for the import screen). */
+	public static boolean hasSaved(String context, String dimension) {
+		Path dir = folderFor(context, dimension);
+		try (var files = Files.list(dir)) {
+			return files.findAny().isPresent();
+		} catch (Exception e) {
+			return false;
+		}
+	}
+}

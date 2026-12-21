@@ -92,7 +92,7 @@ public final class TestWorldBuilder {
 					}
 				}
 				case 20 -> {
-					if (mc.level == null || mc.player == null || mc.gui.screen() != null) {
+					if (mc.level == null || mc.player == null || (mc.gui.screen() != null && !(mc.gui.screen() instanceof com.nevin.twizkit.gui.WorldMapScreen))) {
 						stageStart = ticks;
 						break;
 					}
@@ -115,6 +115,15 @@ public final class TestWorldBuilder {
 						shot(mc, "check_edge");
 						mc.player.connection.sendCommand("tp @s ~-97 ~-18 ~50 180 0");
 						mc.player.connection.sendCommand("gamemode survival");
+					} else if (t == 215) {
+						mc.gui.setScreen(new com.nevin.twizkit.gui.WorldMapScreen(null));
+						TwizKit.LOGGER.info("TESTWORLD xaero import available={}", com.nevin.twizkit.feature.XaeroImport.available());
+						if (com.nevin.twizkit.feature.XaeroImport.available()) {
+							com.nevin.twizkit.feature.XaeroImport.start();
+						}
+					} else if (t == 235) {
+						shot(mc, "check_world_map");
+						mc.gui.setScreen(null);
 					} else if (t == 240) {
 						com.nevin.twizkit.config.ConfigManager.get().minimap.rotate = false;
 						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = com.nevin.twizkit.config.ModConfig.MapShape.ROUND;
