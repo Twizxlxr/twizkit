@@ -69,15 +69,42 @@ public final class WaypointRenderer {
 			}
 			shown.add(new OnScreen(w, sx, sy, distance));
 		}
-		// far ones first so nearer markers are drawn on top
-		shown.sort(Comparator.comparingDouble(OnScreen::distance).reversed());
 		float scale = c.scalePercent / 100.0F;
+		// nearest first: each marker keeps its spot unless it would cover one already placed, then it moves up
+		shown.sort(Comparator.comparingDouble(OnScreen::distance));
+		float boxW = 30 * scale;
+		float boxH = 26 * scale;
+		List<OnScreen> placed = new ArrayList<>();
 		for (OnScreen s : shown) {
-			draw(g, mc.font, s, scale, c);
+			float y = s.y();
+			for (int tries = 0; tries < 8; tries++) {
+				final float testY = y;
+				boolean overlaps = placed.stream().anyMatch(p -> Math.abs(p.x() - s.x()) < boxW && Math.abs(p.y() - testY) < boxH);
+				if (!overlaps) {
+					break;
+				}
+				y -= boxH;
+			}
+			placed.add(new OnScreen(s.waypoint(), s.x(), y, s.distance()));
+		}
+		// the name shows for the one marker nearest the crosshair
+		OnScreen named = null;
+		double bestAim = 30;
+		for (OnScreen s : placed) {
+			double aim = Math.hypot(s.x() - g.guiWidth() / 2.0, s.y() - g.guiHeight() / 2.0);
+			if (aim < bestAim) {
+				bestAim = aim;
+				named = s;
+			}
+		}
+		// far ones first so nearer markers are drawn on top
+		for (int i = placed.size() - 1; i >= 0; i--) {
+			OnScreen s = placed.get(i);
+			draw(g, mc.font, s, scale, c, s == named);
 		}
 	}
 
-	private static void draw(GuiGraphicsExtractor g, Font font, OnScreen s, float scale, ModConfig.WaypointSettings c) {
+	private static void draw(GuiGraphicsExtractor g, Font font, OnScreen s, float scale, ModConfig.WaypointSettings c, boolean aimedAt) {
 		Waypoints.Waypoint w = s.waypoint();
 		g.pose().pushMatrix();
 		g.pose().translate(s.x(), s.y());
@@ -94,8 +121,7 @@ public final class WaypointRenderer {
 			String distance = s.distance() >= 1000 ? String.format("%.1fkm", s.distance() / 1000.0) : (int) s.distance() + "m";
 			g.text(font, distance, -font.width(distance) / 2, below, 0xFFE0E0E0, true);
 		}
-		boolean lookingAt = Math.abs(s.x() - g.guiWidth() / 2.0F) < 30 && Math.abs(s.y() - g.guiHeight() / 2.0F) < 30;
-		if (c.namesAlways || lookingAt) {
+		if (c.namesAlways || aimedAt) {
 			int nw = font.width(w.name);
 			g.fill(-nw / 2 - 2, -half - 13, nw / 2 + 2, -half - 2, 0x90000000);
 			g.text(font, w.name, -nw / 2, -half - 11, 0xFFFFFFFF, false);

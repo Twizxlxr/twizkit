@@ -72,9 +72,26 @@ public class InfoElement extends HudElement {
 		g.text(mc.font, text, PAD_X, PAD_Y, 0xFFFFFFFF, info.textShadow);
 	}
 
+	/**
+	 * Lines left in their default spot stack in the top-left corner without gaps: lines that are
+	 * turned off or have nothing to show (like ping in singleplayer) don't keep an empty row.
+	 */
 	@Override
 	public ModConfig.HudPos defaultPos() {
-		return new ModConfig.HudPos(-1, -1, 2, 2 + defaultRow * 13);
+		Minecraft mc = Minecraft.getInstance();
+		ModConfig config = com.nevin.twizkit.config.ConfigManager.get();
+		// in the HUD editor, or with no world loaded, every line shows its sample text
+		boolean preview = mc.gui.screen() instanceof HudEditorScreen || mc.player == null || mc.level == null;
+		int row = 0;
+		for (InfoElement other : InfoOverlay.ELEMENTS) {
+			if (other.defaultRow >= this.defaultRow) {
+				break;
+			}
+			if (other.enabled(config) && !config.hudPositions.containsKey(other.id) && other.visible(mc, preview)) {
+				row++;
+			}
+		}
+		return new ModConfig.HudPos(-1, -1, 2, 2 + row * 13);
 	}
 
 	@Override

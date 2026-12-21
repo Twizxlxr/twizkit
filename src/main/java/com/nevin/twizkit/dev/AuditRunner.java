@@ -252,6 +252,13 @@ public final class AuditRunner {
 					var mine = com.nevin.twizkit.feature.Waypoints.create(mc);
 					mine.name = "Mine"; mine.symbol = "M"; mine.color = 0xFFFDD835; mine.x = baseX + 8; mine.y = baseY; mine.z = baseZ + 30;
 					com.nevin.twizkit.feature.Waypoints.add(mine);
+					// two more in almost the same direction as Mine, to check that overlapping markers stack
+					var farm = com.nevin.twizkit.feature.Waypoints.create(mc);
+					farm.name = "Farm"; farm.symbol = "F"; farm.color = 0xFF43A047; farm.x = baseX + 16; farm.y = baseY; farm.z = baseZ + 60;
+					com.nevin.twizkit.feature.Waypoints.add(farm);
+					var portal = com.nevin.twizkit.feature.Waypoints.create(mc);
+					portal.name = "Portal"; portal.symbol = "P"; portal.color = 0xFF8E24AA; portal.x = baseX + 25; portal.y = baseY; portal.z = baseZ + 92;
+					com.nevin.twizkit.feature.Waypoints.add(portal);
 				}
 				case 9 -> c.sendCommand("kill @s");
 				case 10 -> {

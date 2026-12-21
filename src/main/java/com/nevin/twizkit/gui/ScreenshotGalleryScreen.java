@@ -64,8 +64,10 @@ public class ScreenshotGalleryScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g) {
 		if (this.minecraft.level == null) {
 			super.extractBackground(g);
+		} else {
+			this.extractBlurredBackground(g);
 		}
-		g.fill(0, 0, width, height, 0xF0101010);
+		g.fill(0, 0, width, height, 0xE0101216);
 	}
 
 	@Override
