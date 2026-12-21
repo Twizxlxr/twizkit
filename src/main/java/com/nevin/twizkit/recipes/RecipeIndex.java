@@ -127,6 +127,7 @@ public final class RecipeIndex {
 	}
 
 	/** Every stack a brewing input or reagent accepts (each potion as its own stack). */
+	@SuppressWarnings("deprecation") // items() is the only way to list every item an ingredient accepts
 	private static List<ItemStack> stacks(PotionIngredient ingredient) {
 		List<ItemStack> out = new ArrayList<>();
 		ingredient.ingredient().items().forEach(item -> {

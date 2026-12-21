@@ -380,7 +380,12 @@ public class TextFormatterScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g) {
-		g.fill(0, 0, width, height, 0x90000000);
+		if (minecraft.level == null) {
+			super.extractBackground(g);
+		} else {
+			extractBlurredBackground(g);
+		}
+		g.fill(0, 0, width, height, 0x90101216);
 	}
 
 	// ---------------------------------------------------------------- input

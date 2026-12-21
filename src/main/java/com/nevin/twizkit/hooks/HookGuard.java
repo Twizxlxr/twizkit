@@ -73,6 +73,7 @@ public final class HookGuard implements IMixinConfigPlugin, IMixinErrorHandler {
 		}
 	}
 
+	private static final Set<String> TEST_ONLY = Set.of("ConnectScreenAccessor", "MouseHandlerAccessor", "JoinMultiplayerScreenAccessor");
 	private static final Map<String, List<String[]>> PENDING = new ConcurrentHashMap<>();
 	private static boolean lateCheck;
 
@@ -101,6 +102,10 @@ public final class HookGuard implements IMixinConfigPlugin, IMixinErrorHandler {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		// hooks only the test and showcase runs use stay off in normal play: fewer things to break on a new version
+		if (TEST_ONLY.contains(simpleName(mixinClassName))) {
+			return System.getProperty("twizkit.audit") != null || System.getProperty("twizkit.showcase") != null;
+		}
 		return true;
 	}
 

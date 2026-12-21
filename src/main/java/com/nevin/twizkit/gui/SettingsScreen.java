@@ -263,8 +263,11 @@ public class SettingsScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g) {
 		if (this.minecraft.level == null) {
 			super.extractBackground(g);
+		} else {
+			// blur the world, chat and HUD behind the menu, like vanilla menus
+			this.extractBlurredBackground(g);
 		}
-		g.fill(0, 0, width, height, 0x70000000);
+		g.fill(0, 0, width, height, 0x90101216);
 	}
 
 	@Override
