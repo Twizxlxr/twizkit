@@ -23,6 +23,7 @@ public final class Hooks {
 			Map.entry("AbstractContainerScreenMixin.twizkit$lockKey", "Slot lock key"),
 			Map.entry("BossHealthOverlayMixin", "Moving boss bars"),
 			Map.entry("BossHealthOverlayAccessor", "Restart countdown from boss bars"),
+			Map.entry("SpriteContentsAccessor", "Map colours from block textures"),
 			Map.entry("BuiltInPackSourceMixin", "TwizKit textures"),
 			Map.entry("CameraMixin", "Zoom and view bobbing"),
 			Map.entry("ClientTooltipComponentMixin", "Food tooltips"),

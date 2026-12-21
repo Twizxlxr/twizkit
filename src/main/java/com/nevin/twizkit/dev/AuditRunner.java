@@ -249,6 +249,7 @@ public final class AuditRunner {
 					c.sendCommand("setblock " + x + " " + y1 + " " + z2 + " minecraft:obsidian");
 				}
 				case 8 -> {
+					c.sendCommand("give @s minecraft:bread 3");
 					ConfigManager.get().outline.mode = com.nevin.twizkit.config.ModConfig.OutlineMode.RAINBOW;
 					com.nevin.twizkit.feature.Waypoints.here().clear();
 					var home = com.nevin.twizkit.feature.Waypoints.create(mc);
@@ -269,6 +270,9 @@ public final class AuditRunner {
 				case 10 -> {
 					long deaths = com.nevin.twizkit.feature.Waypoints.here().stream().filter(w -> w.death).count();
 					TwizKit.LOGGER.info("SELFTEST death waypoint count={} -> {}", deaths, deaths == 1 ? "PASS" : "FAIL");
+					var death = com.nevin.twizkit.feature.Waypoints.here().stream().filter(w -> w.death).findFirst().orElse(null);
+					String label = death == null ? "none" : death.displayName();
+					TwizKit.LOGGER.info("SELFTEST death item countdown: \"{}\" -> {}", label, label.contains("items 4:") || label.contains("items 5:") ? "PASS" : "FAIL");
 					if (mc.player.isDeadOrDying()) {
 						mc.player.respawn();
 					}
@@ -394,7 +398,7 @@ public final class AuditRunner {
 				}
 				case 43 -> {
 					SettingsScreen.presetSearch("");
-					SettingsScreen.presetPage("HUD");
+					SettingsScreen.presetPage("Map");
 					mc.gui.setScreen(new SettingsScreen(null));
 				}
 				case 44 -> {
@@ -446,6 +450,7 @@ public final class AuditRunner {
 					TwizKit.LOGGER.info("SELFTEST tabbed-out alerts: {} -> {}", alerts, alerts >= 2 ? "PASS" : "FAIL");
 				}
 				case 51 -> {
+					com.nevin.twizkit.feature.MapPerf.reset();
 					// extra keys: Delete as a second Drop key
 					var drop = mc.options.keyDrop;
 					var del = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(com.mojang.blaze3d.platform.InputConstants.KEY_DELETE);
@@ -473,6 +478,15 @@ public final class AuditRunner {
 				}
 				case 53 -> {
 					// give the minimap time to redraw the snowy chunks
+					com.nevin.twizkit.feature.Minimap.forgetChunks();
+					ConfigManager.get().minimap.marker = com.nevin.twizkit.config.ModConfig.MarkerStyle.PLUS;
+					ConfigManager.get().minimap.markerSize = 7;
+					// a pretend player 12 blocks north, for the faces on the minimap
+					var friend = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Steve"));
+					friend.snapTo(mc.player.getX(), mc.player.getY(), mc.player.getZ() - 12, 0, 0);
+					friend.setId(987654);
+					mc.level.addEntity(friend);
+					TwizKit.LOGGER.info("SELFTEST minimap players: {} other player(s) -> {}", mc.level.players().size() - 1, mc.level.players().size() >= 2 ? "PASS" : "FAIL");
 					// decode the Xaero sample again with a world open, for biome colours
 					xaeroSample(mc);
 				}
@@ -480,7 +494,17 @@ public final class AuditRunner {
 					int sx = baseX, sz = baseZ - 9;
 					int top = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, sx, sz) - 1;
 					var p = new net.minecraft.core.BlockPos(sx, top, sz);
+					int trail = 0;
+					for (double[] point : com.nevin.twizkit.feature.Trail.here(mc)) {
+						if (!Double.isNaN(point[0])) {
+							trail++;
+						}
+					}
+					TwizKit.LOGGER.info("SELFTEST trail: {} points -> {}", trail, trail >= 3 ? "PASS" : "FAIL");
+					TwizKit.LOGGER.info("PERF {}", com.nevin.twizkit.feature.MapPerf.summary());
 					int colour = com.nevin.twizkit.feature.Minimap.debugColorAt(sx, sz);
+					ConfigManager.get().minimap.marker = com.nevin.twizkit.config.ModConfig.MarkerStyle.ARROW;
+					ConfigManager.get().minimap.markerSize = 7;
 					TwizKit.LOGGER.info("SELFTEST minimap snow: {} on {} shows #{} -> {}", mc.level.getBlockState(p.above()).getBlock().getName().getString(),
 							mc.level.getBlockState(p).getBlock().getName().getString(), Integer.toHexString(colour & 0xFFFFFF), (colour & 0xFF) >= 0xF0 ? "PASS" : "FAIL");
 				}

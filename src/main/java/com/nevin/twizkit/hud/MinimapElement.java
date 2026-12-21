@@ -63,18 +63,36 @@ public class MinimapElement extends HudElement {
 		double px = mc.player.getX();
 		double pz = mc.player.getZ();
 		float yaw = mc.player.getYRot();
-		Minimap.updateTexture(mc, px, pz, yaw, rotate, round);
+		int border = Math.clamp(cfg().border, 0, 4);
+		// the round border is part of the picture, in texture pixels
+		Minimap.updateTexture(mc, px, pz, yaw, rotate, round, border * (float) Minimap.SIZE / S);
 		if (!round) {
-			// soft shadow and a thin frame
-			g.fill(1, 1, S + 3, S + 3, 0x50000000);
-			g.fill(-1, -1, S + 1, S + 1, 0xFF0E0F12);
+			// soft shadow and a frame as thick as set
+			g.fill(1, 1, S + 2 + border, S + 2 + border, 0x50000000);
+			if (border > 0) {
+				g.fill(-border, -border, S + border, S + border, 0xFF0E0F12);
+			}
 		}
-		g.blit(GuiPipeline.TEXTURED, Minimap.TEXTURE, 0, 0, 0, 0, S, S, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, 0xFFFFFFFF);
+		g.blit(GuiPipeline.TEXTURED, Minimap.TEXTURE, 0, 0, 0, 0, S, S, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, Minimap.dayNightTint(mc));
 
 		float toGui = S / (float) Minimap.SIZE;
 		float radius = S / 2F;
 		float c = S / 2F;
 		String dimension = Waypoints.currentDimension(mc);
+
+		// where you've walked
+		for (double[] p : com.nevin.twizkit.feature.Trail.here(mc)) {
+			if (Double.isNaN(p[0])) {
+				continue;
+			}
+			float[] o = Minimap.toMap(px, pz, p[0], p[1], yaw, rotate);
+			float tx = o[0] * toGui, ty = o[1] * toGui;
+			if (round ? tx * tx + ty * ty > (radius - 3) * (radius - 3) : Math.abs(tx) > radius - 2 || Math.abs(ty) > radius - 2) {
+				continue;
+			}
+			int dx = Math.round(c + tx), dy = Math.round(c + ty);
+			g.fill(dx, dy, dx + 1, dy + 1, 0xC0FFE27A);
+		}
 
 		// waypoints, your death spots and a Find Item chest, kept on the rim when they're off the map
 		for (Waypoints.Waypoint w : Waypoints.here()) {
@@ -82,40 +100,62 @@ public class MinimapElement extends HudElement {
 				dot(g, Minimap.toMap(px, pz, w.x + 0.5, w.z + 0.5, yaw, rotate), toGui, c, radius, round, w.color);
 			}
 		}
+		if (com.nevin.twizkit.feature.PortalMemory.enabled()) {
+			for (var portal : com.nevin.twizkit.feature.PortalMemory.here()) {
+				if (portal.dimension.equals(dimension)) {
+					dot(g, Minimap.toMap(px, pz, portal.x + 0.5, portal.z + 0.5, yaw, rotate), toGui, c, radius, round, 0xFF8A3DE0);
+				}
+			}
+		}
 		var chest = ChestMemory.highlight;
 		if (chest != null && chest.dimension().equals(dimension)) {
 			dot(g, Minimap.toMap(px, pz, chest.pos().getX() + 0.5, chest.pos().getZ() + 0.5, yaw, rotate), toGui, c, radius, round, 0xFFFFB020);
 		}
 
+		// other players near you, as their faces (only ones the server already sends you)
+		if (cfg().players) {
+			int face = Math.clamp(cfg().playerIconSize, 4, 16);
+			for (var other : mc.level.players()) {
+				if (other == mc.player || other.isInvisibleTo(mc.player)) {
+					continue;
+				}
+				float[] o = Minimap.toMap(px, pz, other.getX(), other.getZ(), yaw, rotate);
+				float tx = o[0] * toGui, ty = o[1] * toGui;
+				float limit = radius - face / 2F - 2;
+				if (round ? tx * tx + ty * ty > limit * limit : Math.abs(tx) > limit || Math.abs(ty) > limit) {
+					continue;
+				}
+				int fx = Math.round(c + tx - face / 2F), fy = Math.round(c + ty - face / 2F);
+				g.fill(fx - 1, fy - 1, fx + face + 1, fy + face + 1, 0xFF000000);
+				net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, other.getSkin(), fx, fy, face);
+			}
+		}
+
 		// north, east, south and west around the edge
 		String[] letters = {"N", "E", "S", "W"};
 		double[][] directions = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+		// small and see-through, so they don't cover the map; north a soft red
+		float letterScale = 0.6F;
 		for (int i = 0; i < 4; i++) {
 			float[] m = Minimap.toMap(0, 0, directions[i][0], directions[i][1], yaw, rotate);
 			double length = Math.hypot(m[0], m[1]);
-			float lx = (float) (c + m[0] / length * (radius - 6));
-			float ly = (float) (c + m[1] / length * (radius - 6));
+			float inset = 4 + Math.clamp(cfg().border, 0, 4);
+			float lx = (float) (c + m[0] / length * (radius - inset));
+			float ly = (float) (c + m[1] / length * (radius - inset));
 			if (!round) {
-				lx = Math.clamp(lx, 5, S - 5);
-				ly = Math.clamp(ly, 5, S - 5);
+				lx = Math.clamp(lx, inset, S - inset);
+				ly = Math.clamp(ly, inset, S - inset);
 			}
-			int color = i == 0 ? 0xFFFF6060 : 0xFFE0E3EA;
-			g.centeredText(mc.font, Component.literal(letters[i]), Math.round(lx), Math.round(ly) - 4, color);
+			int color = i == 0 ? 0xE0FF7A7A : 0xB0E8EAF0;
+			g.pose().pushMatrix();
+			g.pose().translate(lx, ly);
+			g.pose().scale(letterScale, letterScale);
+			g.text(mc.font, letters[i], -mc.font.width(letters[i]) / 2, -4, color, true);
+			g.pose().popMatrix();
 		}
 
 		// you: an arrow pointing the way you face (always up when the map turns with you)
-		g.pose().pushMatrix();
-		g.pose().translate(c, c);
-		g.pose().rotate(rotate ? 0 : (float) Math.toRadians(yaw + 180));
-		for (int row = 0; row < 6; row++) {
-			int half = row / 2;
-			g.fill(-half - 1, -3 + row - 1, half + 2, -3 + row + 1, 0xFF000000);
-		}
-		for (int row = 0; row < 5; row++) {
-			int half = row / 2;
-			g.fill(-half, -3 + row, half + 1, -3 + row + 1, 0xFFFFFFFF);
-		}
-		g.pose().popMatrix();
+		PlayerArrow.draw(g, c, c, rotate ? 0 : yaw + 180, PlayerArrow.minimapSize());
 	}
 
 	private static void dot(GuiGraphicsExtractor g, float[] offset, float toGui, float c, float radius, boolean round, int color) {

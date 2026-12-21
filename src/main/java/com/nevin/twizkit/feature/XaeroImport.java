@@ -36,7 +36,8 @@ public final class XaeroImport {
 	private static final Path XAERO = FabricLoader.getInstance().getGameDir().resolve("xaero").resolve("world-map");
 	private static final Pattern REGION_FILE = Pattern.compile("(-?\\d+)_(-?\\d+)\\.zip");
 	private static final String DONE_MARKER = ".xaero-imported";
-	private static final Map<String, Integer> COLORS = new HashMap<>();
+	/** Per block id: [map colour id, colour, texture colour before tint, biome tint kind (1 grass, 2 foliage), from texture 1/0]. */
+	private static final Map<String, int[]> COLORS = new HashMap<>();
 
 	private static volatile String status = "";
 	private static volatile long statusUntil;
@@ -115,7 +116,7 @@ public final class XaeroImport {
 	/** Is there Xaero map data here that hasn't been imported yet? */
 	public static boolean available() {
 		Minecraft mc = Minecraft.getInstance();
-		if (running || mc.level == null || !Minimap.hasSurface(mc.level)) {
+		if (running || mc.level == null || Minimap.roofed(mc.level)) {
 			return running;
 		}
 		String context = SlotLock.context();
@@ -221,7 +222,10 @@ public final class XaeroImport {
 		short[] heights = new short[MapStore.REGION * MapStore.REGION];
 		boolean[] water = new boolean[MapStore.REGION * MapStore.REGION];
 		byte[] depth = new byte[MapStore.REGION * MapStore.REGION];
-		int[] pixel = new int[5];
+		int[] pixel = new int[8];
+		int[] rgbs = new int[MapStore.REGION * MapStore.REGION];
+		int[] raws = new int[MapStore.REGION * MapStore.REGION];
+		byte[] kinds = new byte[MapStore.REGION * MapStore.REGION];
 		int[] biomeAt = new int[MapStore.REGION * MapStore.REGION];
 		java.util.Arrays.fill(biomeAt, -1);
 		while (true) {
@@ -248,6 +252,9 @@ public final class XaeroImport {
 							}
 							int index = bz * MapStore.REGION + bx;
 							colors[index] = pixel[0];
+							rgbs[index] = pixel[5];
+							raws[index] = pixel[6];
+							kinds[index] = (byte) pixel[7];
 							heights[index] = (short) pixel[1];
 							water[index] = pixel[2] == 1;
 							depth[index] = (byte) Math.min(127, Math.max(0, pixel[3]));
@@ -283,11 +290,13 @@ public final class XaeroImport {
 				}
 				int b = biomeAt[index];
 				int[] tint = b >= 0 && b < tints.length ? tints[b] : null;
-				int rgb = MapColor.byId(colors[index]).col;
-				if (tint != null && colors[index] == MapColor.GRASS.id) {
-					rgb = MapShading.grass(tint[0]);
-				} else if (tint != null && colors[index] == MapColor.PLANT.id) {
-					rgb = MapShading.foliage(tint[1]);
+				int rgb = rgbs[index];
+				int kind = kinds[index] & 15;
+				boolean textured = (kinds[index] >> 4) == 1;
+				if (tint != null && kind == 1) {
+					rgb = textured ? BlockTextureColors.multiply(raws[index], tint[0]) : MapShading.grass(tint[0]);
+				} else if (tint != null && kind == 2) {
+					rgb = textured ? BlockTextureColors.multiply(raws[index], tint[1]) : MapShading.foliage(tint[1]);
 				}
 				if (water[index]) {
 					out[index] = MapShading.water(rgb, depth[index], tint == null ? -1 : tint[2]);
@@ -352,20 +361,21 @@ public final class XaeroImport {
 			in.read();
 		}
 		boolean underWater = overlay != null && overlay.equals("minecraft:water");
-		int colorId;
-		if (overlay != null && !underWater) {
-			colorId = colorId(overlay);
-			if (colorId == 0) {
-				colorId = colorId(block);
-			}
+		int[] look;
+		if (overlay != null && !underWater && look(overlay)[0] != 0) {
+			look = look(overlay);
 		} else {
 			// under water: keep the ground colour, the water is added when shading
-			colorId = colorId(block);
-			if (underWater && colorId == 0) {
-				colorId = MapColor.SAND.id;
+			look = look(block);
+			if (underWater && look[0] == 0) {
+				look = look("minecraft:sand");
 			}
 		}
+		int colorId = look[0];
 		out[0] = colorId;
+		out[5] = look[1];
+		out[6] = look[2];
+		out[7] = look[3] | look[4] << 4;
 		out[1] = top;
 		out[2] = underWater ? 1 : 0;
 		out[3] = underWater ? Math.max(0, top - height) : 0;
@@ -427,16 +437,32 @@ public final class XaeroImport {
 		return tag.getStringOr("Name", tag.getStringOr("id", "minecraft:air"));
 	}
 
-	/** Vanilla map colour id of a block (0 for air and unknown blocks). */
-	private static int colorId(String block) {
+	private static final int[] UNKNOWN_BLOCK = {0, 0, 0, 0, 0};
+
+	/** How a block looks on the map (see {@link #COLORS}); map colour id 0 for air and unknown blocks. */
+	private static int[] look(String block) {
 		synchronized (COLORS) {
-			return COLORS.computeIfAbsent(block, id -> {
+			// too early for textures: plain map colours, kept apart so they aren't used later
+			String cacheKey = BlockTextureColors.ready() ? block : block + "#early";
+			return COLORS.computeIfAbsent(cacheKey, k -> {
+				String id = block;
 				Identifier key = Identifier.tryParse(id);
 				if (key == null || !BuiltInRegistries.BLOCK.containsKey(key)) {
-					return 0;
+					return UNKNOWN_BLOCK;
 				}
 				var state = BuiltInRegistries.BLOCK.getValue(key).defaultBlockState();
-				return state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).id;
+				MapColor map = state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+				if (map == MapColor.NONE) {
+					return UNKNOWN_BLOCK;
+				}
+				int kind = map == MapColor.GRASS ? 1 : map == MapColor.PLANT && !id.contains("birch") && !id.contains("spruce") ? 2 : 0;
+				if (map != MapColor.SNOW && BlockTextureColors.enabled()) {
+					var look = BlockTextureColors.look(state);
+					if (look.raw() >= 0) {
+						return new int[] {map.id, BlockTextureColors.plain(state), look.raw(), look.tintIndex() >= 0 ? kind : 0, 1};
+					}
+				}
+				return new int[] {map.id, map.col, map.col, kind, 0};
 			});
 		}
 	}

@@ -122,19 +122,30 @@ public class WorldMapScreen extends Screen {
 		float s = scale();
 		String zoomText = s >= 1 ? Math.round(s) + "x" : "1:" + Math.round(1 / s);
 		String cursor = String.format(Locale.ROOT, "X %d   Z %d      Zoom %s", (int) Math.floor(worldX(mx)), (int) Math.floor(worldZ(my)), zoomText);
+		String other = com.nevin.twizkit.feature.PortalMemory.otherSide(Waypoints.currentDimension(minecraft), worldX(mx), worldZ(my));
+		if (other != null) {
+			cursor += "      \u2192 " + other;
+		}
 		g.text(font, Component.literal(cursor), 8, height - 13, 0xFFE0E3EA);
 		String help = "Drag to move \u00b7 Scroll to zoom \u00b7 Right-click: new waypoint";
-		g.text(font, Component.literal(help), width - 8 - font.width(help), height - 13, 0xFF8A909C);
+		if (font.width(cursor) + font.width(help) + 24 > width) {
+			help = "Right-click: new waypoint";
+		}
+		if (font.width(cursor) + font.width(help) + 24 <= width) {
+			g.text(font, Component.literal(help), width - 8 - font.width(help), height - 13, 0xFF8A909C);
+		}
 		super.extractRenderState(g);
 	}
 
 	private void drawRegions(GuiGraphicsExtractor g) {
+		MapStore.beginFrame();
 		int r0x = Math.floorDiv((int) Math.floor(worldX(0)), MapStore.REGION);
 		int r1x = Math.floorDiv((int) Math.floor(worldX(width)), MapStore.REGION);
 		int r0z = Math.floorDiv((int) Math.floor(worldZ(0)), MapStore.REGION);
 		int r1z = Math.floorDiv((int) Math.floor(worldZ(height)), MapStore.REGION);
 		for (int rx = r0x; rx <= r1x; rx++) {
 			for (int rz = r0z; rz <= r1z; rz++) {
+				int tint = com.nevin.twizkit.feature.Minimap.dayNightTint(minecraft);
 				// zoomed out: the small copies keep memory low however far you zoom
 				boolean small = scale() <= 0.25F;
 				MapStore.Region region = small ? MapStore.regionForLod(rx, rz) : MapStore.region(rx, rz);
@@ -149,12 +160,44 @@ public class WorldMapScreen extends Screen {
 					g.fill(x0 + 1, z0 + 1, x1 - 1, z1 - 1, 0xFF15171C);
 					continue;
 				}
-				g.blit(GuiPipeline.TEXTURED, texture, x0, z0, 0, 0, x1 - x0, z1 - z0, size, size, size, size, 0xFFFFFFFF);
+				g.blit(GuiPipeline.TEXTURED, texture, x0, z0, 0, 0, x1 - x0, z1 - z0, size, size, size, size, tint);
 			}
 		}
 	}
 
+	private com.nevin.twizkit.feature.PortalMemory.@Nullable Portal hoveredPortal;
+
+	/** Where you've walked this session: a faint dotted line. */
+	private void drawTrail(GuiGraphicsExtractor g) {
+		double[] prev = null;
+		int size = scale() >= 2 ? 2 : 1;
+		for (double[] p : com.nevin.twizkit.feature.Trail.here(minecraft)) {
+			if (Double.isNaN(p[0])) {
+				prev = null;
+				continue;
+			}
+			double x1 = screenX(p[0]), y1 = screenY(p[1]);
+			if (prev == null) {
+				prev = new double[] {x1, y1};
+			}
+			// dots along the step, one every couple of pixels
+			double len = Math.hypot(x1 - prev[0], y1 - prev[1]);
+			int n = Math.max(1, (int) (len / 2));
+			for (int i = 1; i <= n; i++) {
+				int x = (int) Math.round(prev[0] + (x1 - prev[0]) * i / n);
+				int y = (int) Math.round(prev[1] + (y1 - prev[1]) * i / n);
+				if (x >= 0 && y >= 0 && x < width && y < height) {
+					g.fill(x, y, x + size, y + size, 0xC0FFE27A);
+				}
+			}
+			prev[0] = x1;
+			prev[1] = y1;
+		}
+	}
+
 	private void drawMarkers(GuiGraphicsExtractor g, int mx, int my) {
+		hoveredPortal = null;
+		drawTrail(g);
 		String dimension = Waypoints.currentDimension(minecraft);
 		String hoverName = null;
 		int hx = 0;
@@ -170,9 +213,28 @@ public class WorldMapScreen extends Screen {
 			String symbol = w.symbolOrInitial();
 			g.centeredText(font, Component.literal(symbol), x, y - 3, brightness(w.color) > 0.6 ? 0xFF000000 : 0xFFFFFFFF);
 			if (Math.abs(mx - x) <= 5 && Math.abs(my - y) <= 5) {
-				hoverName = w.name + "  (" + w.x + " " + w.y + " " + w.z + ")";
+				hoverName = w.displayName() + "  (" + w.x + " " + w.y + " " + w.z + ")";
 				hx = x;
 				hy = y;
+			}
+		}
+		// Nether portals you've used, with where they lead
+		if (com.nevin.twizkit.feature.PortalMemory.enabled()) {
+			for (var portal : com.nevin.twizkit.feature.PortalMemory.here()) {
+				if (!portal.dimension.equals(dimension)) {
+					continue;
+				}
+				int x = screenX(portal.x + 0.5);
+				int y = screenY(portal.z + 0.5);
+				g.fill(x - 4, y - 6, x + 4, y + 6, 0xFF14081F);
+				g.fill(x - 3, y - 5, x + 3, y + 5, 0xFF8A3DE0);
+				g.fill(x - 1, y - 3, x + 1, y + 3, 0xFFD9A8FF);
+				if (Math.abs(mx - x) <= 5 && Math.abs(my - y) <= 7) {
+					hoverName = portal.label() + "   (right-click: forget)";
+					hx = x;
+					hy = y;
+					hoveredPortal = portal;
+				}
 			}
 		}
 		var chest = ChestMemory.highlight;
@@ -182,25 +244,33 @@ public class WorldMapScreen extends Screen {
 			g.fill(x - 4, y - 4, x + 4, y + 4, 0xFF000000);
 			g.fill(x - 3, y - 3, x + 3, y + 3, 0xFFFFB020);
 		}
+		// other players near you, as their faces
+		if (com.nevin.twizkit.config.ConfigManager.get().minimap.players && minecraft.level != null) {
+			for (var other : minecraft.level.players()) {
+				if (other == minecraft.player || other.isInvisibleTo(minecraft.player)) {
+					continue;
+				}
+				int x = screenX(other.getX());
+				int y = screenY(other.getZ());
+				g.fill(x - 5, y - 5, x + 5, y + 5, 0xFF000000);
+				net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, other.getSkin(), x - 4, y - 4, 8);
+				if (Math.abs(mx - x) <= 5 && Math.abs(my - y) <= 5) {
+					hoverName = other.getName().getString() + "  (" + (int) other.distanceTo(minecraft.player) + "m)";
+					hx = x;
+					hy = y;
+				}
+			}
+		}
 		// you
 		int px = screenX(minecraft.player.getX());
 		int py = screenY(minecraft.player.getZ());
-		g.pose().pushMatrix();
-		g.pose().translate(px, py);
-		g.pose().rotate((float) Math.toRadians(minecraft.player.getYRot() + 180));
-		for (int row = 0; row < 8; row++) {
-			int half = row / 2;
-			g.fill(-half - 1, -4 + row - 1, half + 2, -4 + row + 1, 0xFF000000);
-		}
-		for (int row = 0; row < 7; row++) {
-			int half = row / 2;
-			g.fill(-half, -4 + row, half + 1, -4 + row + 1, 0xFFFFFFFF);
-		}
-		g.pose().popMatrix();
+		com.nevin.twizkit.hud.PlayerArrow.draw(g, px, py, minecraft.player.getYRot() + 180, com.nevin.twizkit.hud.PlayerArrow.minimapSize() + 3);
 		if (hoverName != null) {
 			int w = font.width(hoverName) + 8;
-			g.fill(hx + 8, hy - 6, hx + 8 + w, hy + 7, 0xE0101216);
-			g.text(font, Component.literal(hoverName), hx + 12, hy - 3, 0xFFFFFFFF);
+			// to the left of the marker when it wouldn't fit on the right
+			int left = hx + 8 + w > width - 4 ? hx - 8 - w : hx + 8;
+			g.fill(left, hy - 6, left + w, hy + 7, 0xE0101216);
+			g.text(font, Component.literal(hoverName), left + 4, hy - 3, 0xFFFFFFFF);
 		}
 	}
 
@@ -225,6 +295,11 @@ public class WorldMapScreen extends Screen {
 			}
 		}
 		if (event.isRightMouse() && event.y() > 24 && event.y() < height - 18 && minecraft.player != null) {
+			if (hoveredPortal != null) {
+				com.nevin.twizkit.feature.PortalMemory.forget(hoveredPortal);
+				hoveredPortal = null;
+				return true;
+			}
 			Waypoints.Waypoint w = Waypoints.create(minecraft);
 			w.x = (int) Math.floor(worldX(event.x()));
 			w.z = (int) Math.floor(worldZ(event.y()));

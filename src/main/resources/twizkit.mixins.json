@@ -8,6 +8,7 @@
 		"AbstractClientPlayerMixin",
 		"AbstractContainerScreenMixin",
 		"BossHealthOverlayAccessor",
+		"SpriteContentsAccessor",
 		"BossHealthOverlayMixin",
 		"BuiltInPackSourceMixin",
 		"CameraMixin",

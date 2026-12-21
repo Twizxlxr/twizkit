@@ -47,6 +47,20 @@ public final class Waypoints {
 		public boolean visible = true;
 		public boolean death;
 		public long created = System.currentTimeMillis();
+		/** Death spots: game ticks until the dropped items despawn (they only age while you're near), -1 when not tracked. */
+		public int itemTicks = -1;
+
+		/** The name, with the item despawn countdown on death spots. */
+		public String displayName() {
+			if (!death || itemTicks < 0) {
+				return name;
+			}
+			if (itemTicks == 0) {
+				return name + " \u00b7 items gone";
+			}
+			int seconds = (itemTicks + 19) / 20;
+			return name + " \u00b7 items " + seconds / 60 + ":" + String.format("%02d", seconds % 60);
+		}
 
 		public String symbolOrInitial() {
 			String s = symbol == null || symbol.isBlank() ? (name == null || name.isBlank() ? "?" : name.substring(0, 1)) : symbol;
@@ -58,6 +72,9 @@ public final class Waypoints {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(TwizKit.ID + "-waypoints.json");
 	private static Map<String, List<Waypoint>> data;
 	private static boolean wasDead;
+	/** Filled slots and XP level a moment before dying (the inventory is emptied as you die). */
+	private static int lastStacks;
+	private static int saveIn;
 
 	private Waypoints() {
 	}
@@ -147,7 +164,41 @@ public final class Waypoints {
 		if (dead && !wasDead) {
 			onDeath(mc, player);
 		}
+		if (!dead && wasDead && !player.getInventory().isEmpty()) {
+			// respawned with your things: keep inventory is on, nothing to pick up
+			for (Waypoint w : here()) {
+				if (w.death && w.itemTicks > 0 && System.currentTimeMillis() - w.created < 60_000) {
+					w.itemTicks = -1;
+				}
+			}
+		}
 		wasDead = dead;
+		if (!dead) {
+			int stacks = 0;
+			for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+				if (!player.getInventory().getItem(i).isEmpty()) {
+					stacks++;
+				}
+			}
+			lastStacks = stacks;
+		}
+		// dropped items only age while their chunk is simulated, so count down only while you're near
+		if (mc.level != null) {
+			String dimension = currentDimension(mc);
+			int sim = Math.max(2, mc.level.getServerSimulationDistance());
+			boolean changed = false;
+			for (Waypoint w : here()) {
+				if (w.death && w.itemTicks > 0 && w.dimension.equals(dimension)
+						&& Math.abs((w.x >> 4) - player.chunkPosition().x()) <= sim && Math.abs((w.z >> 4) - player.chunkPosition().z()) <= sim) {
+					w.itemTicks--;
+					changed = true;
+				}
+			}
+			if (changed && --saveIn <= 0) {
+				saveIn = 200;
+				save();
+			}
+		}
 	}
 
 	private static void onDeath(Minecraft mc, LocalPlayer player) {
@@ -175,13 +226,18 @@ public final class Waypoints {
 			w.z = pos.getZ();
 			w.dimension = dimension;
 			w.death = true;
+			// items on the ground despawn after 5 minutes of being near them
+			w.itemTicks = lastStacks > 0 ? 6000 : -1;
 			list.add(w);
 			save();
 		}
 		if (c.deathChatMessage) {
 			mc.gui.hud.getChat().addClientSystemMessage(Component.literal("You died at ").withStyle(ChatFormatting.GRAY)
 					.append(Component.literal(pos.getX() + " " + pos.getY() + " " + pos.getZ()).withStyle(ChatFormatting.RED))
-					.append(Component.literal(" (" + dimensionName(dimension) + ")").withStyle(ChatFormatting.GRAY)));
+					.append(Component.literal(" (" + dimensionName(dimension) + ")").withStyle(ChatFormatting.GRAY))
+					.append(Component.literal(lastStacks > 0
+							? ". Your " + lastStacks + (lastStacks == 1 ? " stack" : " stacks") + " of items despawn after 5 minutes near them (unless keep inventory is on)."
+							: ".").withStyle(ChatFormatting.GRAY)));
 		}
 	}
 }

@@ -320,7 +320,7 @@ public class ModConfig {
 		public boolean enabled = true;
 		public transient boolean searchTooltips = true;
 		public transient boolean onlyInventoryAndCrafting = true;
-		public transient int maxColumns = 9;
+		public int maxColumns = 9;
 	}
 
 	public static class Info {
@@ -480,6 +480,16 @@ public class ModConfig {
 		}
 	}
 
+	public enum MarkerStyle {
+		ARROW("Arrow"), CROSS("Cross"), PLUS("Plus"), DOT("Dot");
+
+		public final String label;
+
+		MarkerStyle(String label) {
+			this.label = label;
+		}
+	}
+
 	public static class MinimapSettings {
 		public boolean enabled = true;
 		public MapShape shape = MapShape.ROUND;
@@ -489,6 +499,24 @@ public class ModConfig {
 		public boolean worldMap = true;
 		/** Size on screen in GUI pixels. */
 		public int size = 96;
+		/** Thickness of the minimap's border, in GUI pixels (0 = none). */
+		public int border = 1;
+		/** Colours from the blocks' textures; off: vanilla's map colours. */
+		public boolean textureColors = true;
+		/** Darker map at night. */
+		public boolean dayNight = true;
+		/** Remember Nether portals you use and show both ends on the maps. */
+		public boolean portals = true;
+		/** A faint line of where you've walked this session. */
+		public boolean trail = true;
+		/** Other players' faces on the maps (only players the game already shows you). */
+		public boolean players = true;
+		/** Size of other players' faces on the minimap, in GUI pixels. */
+		public int playerIconSize = 6;
+		/** How you're shown on the maps. */
+		public MarkerStyle marker = MarkerStyle.ARROW;
+		/** Size of your marker on the minimap, in GUI pixels (the world map draws it a little bigger). */
+		public int markerSize = 7;
 	}
 
 	public static class Helpers {

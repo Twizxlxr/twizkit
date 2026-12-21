@@ -21,7 +21,7 @@ public final class ScreenSelfTest {
 			boolean before = ConfigManager.get().food.saturationOverlay;
 			SettingsScreen s = new SettingsScreen(null);
 			s.init(480, 270);
-			click(s, 10, 46 + 3 * 18 + 5, LEFT);    // sidebar: "Food"
+			click(s, 10, 46 + 6 * 18 + 5, LEFT);    // sidebar: "Food" (Visuals, Info, Map, Waypoints, Gear, Items, Food)
 			click(s, 138 + 20, 30 + 5, LEFT);       // first row: Saturation Overlay
 			click(s, 472 - 2 * 64 + 4 + 5, 270 - 20 - 8 + 5, LEFT); // Apply
 			boolean after = ConfigManager.get().food.saturationOverlay;

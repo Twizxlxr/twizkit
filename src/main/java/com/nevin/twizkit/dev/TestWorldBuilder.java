@@ -40,6 +40,9 @@ public final class TestWorldBuilder {
 		return ticks - stageStart;
 	}
 
+	private static int checkPhase;
+	private static BlockPos checkHome = BlockPos.ZERO;
+
 	private static void shot(Minecraft mc, String name) {
 		File folder = new File(mc.gameDirectory, "screenshots/testworld");
 		folder.mkdirs();
@@ -92,12 +95,68 @@ public final class TestWorldBuilder {
 					}
 				}
 				case 20 -> {
+					if (mc.player != null && mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
+						mc.player.respawn();
+						mc.gui.setScreen(null);
+					}
 					if (mc.level == null || mc.player == null || (mc.gui.screen() != null && !(mc.gui.screen() instanceof com.nevin.twizkit.gui.WorldMapScreen))) {
 						stageStart = ticks;
 						break;
 					}
 					int t = in();
 					BlockPos spawn = mc.player.blockPosition();
+					if (checkPhase == 1) {
+						// in the Nether (the loading screen restarted the clock)
+						if (t == 120) {
+							var portals = com.nevin.twizkit.feature.PortalMemory.here();
+							TwizKit.LOGGER.info("SELFTEST portal memory: {} link(s), {} portal ends here -> {}", com.nevin.twizkit.feature.PortalMemory.recorded,
+									portals.size(), com.nevin.twizkit.feature.PortalMemory.recorded >= 1 && portals.size() >= 2 ? "PASS" : "FAIL");
+							mc.player.connection.sendCommand("gamemode spectator");
+							shot(mc, "check_nether");
+							mc.gui.setScreen(new com.nevin.twizkit.gui.WorldMapScreen(null));
+						} else if (t == 140) {
+							shot(mc, "check_nether_map");
+							mc.gui.setScreen(null);
+							checkPhase = 2;
+							stageStart = ticks;
+							mc.player.connection.sendCommand("execute in minecraft:overworld run tp @s " + checkHome.getX() + " " + checkHome.getY() + " " + checkHome.getZ());
+						}
+						break;
+					}
+					if (checkPhase == 3) {
+						// waiting to go through the portal
+						if (mc.level.dimension() == net.minecraft.world.level.Level.NETHER) {
+							checkPhase = 1;
+							stageStart = ticks;
+						} else if (t == 300) {
+							TwizKit.LOGGER.info("SELFTEST portal travel: never reached the Nether -> FAIL");
+							checkPhase = 1;
+							stageStart = ticks;
+							mc.player.connection.sendCommand("execute in minecraft:the_nether run tp @s 0 64 0 0 30");
+						}
+						break;
+					}
+					if (checkPhase == 2) {
+						if (t == 40) {
+							mc.gui.setScreen(new com.nevin.twizkit.gui.WorldMapScreen(null));
+						} else if (t == 60) {
+							shot(mc, "check_portal_map");
+							mc.gui.setScreen(null);
+						}
+						if (t == 70) {
+							mc.player.connection.sendCommand("gamemode survival");
+							TwizKit.LOGGER.info("TESTWORLD CHECK DONE");
+							mc.stop();
+						}
+						break;
+					}
+					// always start at the test world's spawn in the Overworld (a stopped run may have left you elsewhere)
+					if (t == 5 && (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD || spawn.distManhattan(new BlockPos(-105, 92, -73)) > 3)) {
+						mc.player.connection.sendCommand("execute in minecraft:overworld run tp @s -104.5 92 -72.5 0 0");
+						mc.player.connection.sendCommand("gamemode survival");
+						stageStart = ticks;
+						break;
+					}
 					if (t == 40) {
 						shot(mc, "check_spawn");
 						var border = mc.level.getWorldBorder();
@@ -116,12 +175,14 @@ public final class TestWorldBuilder {
 						mc.player.connection.sendCommand("tp @s ~-97 ~-18 ~50 180 0");
 						mc.player.connection.sendCommand("gamemode survival");
 					} else if (t == 215) {
+						com.nevin.twizkit.feature.MapPerf.reset();
 						mc.gui.setScreen(new com.nevin.twizkit.gui.WorldMapScreen(null));
 						TwizKit.LOGGER.info("TESTWORLD xaero import available={}", com.nevin.twizkit.feature.XaeroImport.available());
 						if (com.nevin.twizkit.feature.XaeroImport.available()) {
 							com.nevin.twizkit.feature.XaeroImport.start();
 						}
 					} else if (t == 235) {
+						TwizKit.LOGGER.info("PERF world map open: {}", com.nevin.twizkit.feature.MapPerf.summary());
 						shot(mc, "check_world_map");
 						if (mc.gui.screen() instanceof com.nevin.twizkit.gui.WorldMapScreen map) {
 							for (int k = 0; k < 3; k++) {
@@ -134,8 +195,21 @@ public final class TestWorldBuilder {
 					} else if (t == 240) {
 						com.nevin.twizkit.config.ConfigManager.get().minimap.rotate = false;
 						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = com.nevin.twizkit.config.ModConfig.MapShape.ROUND;
-						TwizKit.LOGGER.info("TESTWORLD CHECK DONE");
-						mc.stop();
+						mc.player.connection.sendCommand("time set midnight");
+					} else if (t == 280) {
+						shot(mc, "check_night");
+						TwizKit.LOGGER.info("TESTWORLD night map tint {}", Integer.toHexString(com.nevin.twizkit.feature.Minimap.dayNightTint(mc)));
+						mc.player.connection.sendCommand("time set day");
+						checkHome = spawn;
+						// a portal next to spawn, and step into it
+						int px = spawn.getX() + 5, py = spawn.getY(), pz = spawn.getZ();
+						mc.player.connection.sendCommand("fill " + px + " " + py + " " + (pz - 2) + " " + (px + 3) + " " + (py + 6) + " " + (pz + 2) + " minecraft:air");
+						mc.player.connection.sendCommand("fill " + px + " " + (py - 1) + " " + pz + " " + (px + 3) + " " + (py + 3) + " " + pz + " minecraft:obsidian");
+						mc.player.connection.sendCommand("fill " + (px + 1) + " " + py + " " + pz + " " + (px + 2) + " " + (py + 2) + " " + pz + " minecraft:nether_portal[axis=x]");
+						mc.player.connection.sendCommand("gamemode creative");
+						mc.player.connection.sendCommand("tp @s " + (px + 1.5) + " " + py + " " + (pz + 0.5) + " 0 30");
+						checkPhase = 3;
+						stageStart = ticks;
 					}
 				}
 				case 10 -> {

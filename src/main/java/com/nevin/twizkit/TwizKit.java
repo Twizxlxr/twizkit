@@ -50,6 +50,8 @@ public class TwizKit implements ClientModInitializer {
 		Hooks.tick("Chest memory", () -> com.nevin.twizkit.feature.ChestMemory.tick(mc));
 		Hooks.tick("World map", () -> com.nevin.twizkit.feature.MapStore.tick(mc));
 		Hooks.tick("Minimap", () -> com.nevin.twizkit.feature.Minimap.tick(mc));
+		Hooks.tick("Portal memory", () -> com.nevin.twizkit.feature.PortalMemory.tick(mc));
+		Hooks.tick("Trail", () -> com.nevin.twizkit.feature.Trail.tick(mc));
 		while (Keybinds.MINIMAP_ZOOM.consumeClick()) {
 			com.nevin.twizkit.feature.Minimap.cycleZoom();
 		}

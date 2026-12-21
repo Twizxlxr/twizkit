@@ -56,9 +56,9 @@ public final class Pages {
 								new EnumOption<>("Outline Colour", "The colour used by the Select Color outline.",
 										OutlineColour.values(), e -> e.label, OutlineColour::of, (c, v) -> v.apply(c))),
 
-				new Page("HUD", true)
+				new Page("Info", true)
 						.group(null,
-								new ButtonOption("HUD Layout", "Drag the info lines, armor HUD and look-at panel where you want them.",
+								new ButtonOption("HUD Layout", "Drag the info lines, minimap, armor HUD, look-at panel and restart countdown where you want them.",
 										"Edit Layout", () -> mc.gui.setScreen(new com.nevin.twizkit.hud.HudEditorScreen(screen))))
 						.group("Info Overlay",
 								new BoolOption("Info Overlay", "Shows the info lines you pick below.",
@@ -74,36 +74,85 @@ public final class Pages {
 								info("In-Game Time", "The day number and in-game clock.", i -> i.worldTime, (i, v) -> i.worldTime = v),
 								info("Real Time", "The time on your computer.", i -> i.clock, (i, v) -> i.clock = v),
 								info("Chunk", "The chunk you're in.", i -> i.chunk, (i, v) -> i.chunk = v))
-						.group("Armor HUD",
-								new BoolOption("Armor HUD", "Your armor next to the hotbar, with a warning when a piece is about to break.",
-										c -> c.armorHud.enabled, (c, v) -> c.armorHud.enabled = v),
-								new EnumOption<>("Durability", "How armor durability is shown.",
-										DurabilityDisplay.values(), e -> e.label, c -> c.armorHud.durabilityDisplay, (c, v) -> c.armorHud.durabilityDisplay = v))
+						.group("Look-at Info",
+								new BoolOption("Look-at Info", "A panel showing the block or creature you're looking at. Hold Left Shift for more detail.",
+										c -> c.lookAt.enabled, (c, v) -> c.lookAt.enabled = v)),
+
+				new Page("Map", true)
 						.group("Minimap",
-								new BoolOption("Minimap", "A small surface map in the corner: no caves and no mobs, so it's fine on any server. Shows your waypoints. Press Z to zoom, M for the full map; move it in HUD Layout.",
+								new BoolOption("Minimap", "A small surface map in the corner: no caves and no mobs. Shows your waypoints. Press Z to zoom; move it in HUD Layout.",
 										c -> c.minimap.enabled, (c, v) -> c.minimap.enabled = v),
 								new EnumOption<>("Shape", "Round or square.",
 										ModConfig.MapShape.values(), e -> e.label, c -> c.minimap.shape, (c, v) -> c.minimap.shape = v),
 								SliderOption.ofInt("Size", "How big the minimap is on screen.",
 										64, 192, 8, v -> (int) v + " px", c -> c.minimap.size, (c, v) -> c.minimap.size = v),
+								SliderOption.ofInt("Border", "How thick the dark edge around the minimap is. 0: no border.",
+										0, 4, 1, v -> (int) v + " px", c -> c.minimap.border, (c, v) -> c.minimap.border = v),
+								new BoolOption("Turn With You", "The map turns so the way you face is always up. Off: north is always up.",
+										c -> c.minimap.rotate, (c, v) -> c.minimap.rotate = v))
+						.group("You & Other Players",
+								new EnumOption<>("Your Marker", "How you're shown on the maps. The arrow points the way you face; the others stay still.",
+										ModConfig.MarkerStyle.values(), e -> e.label, c -> c.minimap.marker, (c, v) -> c.minimap.marker = v),
+								SliderOption.ofInt("Marker Size", "How big your marker is on the minimap. The world map draws it a little bigger.",
+										4, 16, 1, v -> (int) v + " px", c -> c.minimap.markerSize, (c, v) -> c.minimap.markerSize = v),
+								new BoolOption("Players", "Other players' faces on the minimap and world map. Only players the server already shows you (ones you could see in game); no mobs or items.",
+										c -> c.minimap.players, (c, v) -> c.minimap.players = v),
+								SliderOption.ofInt("Player Icon Size", "How big other players' faces are on the minimap.",
+										4, 16, 1, v -> (int) v + " px", c -> c.minimap.playerIconSize, (c, v) -> c.minimap.playerIconSize = v))
+						.group("On The Maps",
+								new BoolOption("Trail", "A faint dotted line of where you've walked this session, to find your way back out of a cave or home.",
+										c -> c.minimap.trail, (c, v) -> c.minimap.trail = v),
+								new BoolOption("Portal Memory", "Remembers each Nether portal you go through and where it took you, and shows both ends on the maps. The world map also shows the matching Nether or Overworld spot under your cursor, for building linked portals.",
+										c -> c.minimap.portals, (c, v) -> c.minimap.portals = v),
+								new BoolOption("Texture Colours", "Each block takes the colour of its real texture (and your resource pack), so paths, deepslate and stone bricks look like themselves. Off: vanilla map colours. Applies to newly mapped areas.",
+										c -> c.minimap.textureColors, (c, v) -> c.minimap.textureColors = v),
+								new BoolOption("Day and Night", "The maps get darker at night and in storms, like the world.",
+										c -> c.minimap.dayNight, (c, v) -> c.minimap.dayNight = v))
+						.group("World Map",
 								new BoolOption("World Map", "Remembers everywhere you explore, for the full-screen map (M). It can also import your Xaero World Map.",
 										c -> c.minimap.worldMap, (c, v) -> c.minimap.worldMap = v),
 								new ButtonOption("Open World Map", "Drag to move, scroll to zoom, right-click to add a waypoint. Key: M.",
-										"Open", () -> mc.gui.setScreen(new WorldMapScreen(screen))),
-								new BoolOption("Turn With You", "The map turns so the way you face is always up. Off: north is always up.",
-										c -> c.minimap.rotate, (c, v) -> c.minimap.rotate = v))
-						.group("Look-at Info",
-								new BoolOption("Look-at Info", "A panel showing the block or creature you're looking at. Hold Left Shift for more detail.",
-										c -> c.lookAt.enabled, (c, v) -> c.lookAt.enabled = v)),
+										"Open", () -> mc.gui.setScreen(new WorldMapScreen(screen)))),
 
-				new Page("Zoom", true)
+				new Page("Waypoints", true)
 						.group(null,
-								new SliderOption("Zoom Amount", "How far the zoom key (C) zooms in.",
-										1, 10, 0.5, SliderOption::times, c -> c.zoom.initialZoom, (c, v) -> c.zoom.initialZoom = v),
-								new BoolOption("Smooth Zoom", "Zoom glides in and out. Off: instant.",
-										c -> c.zoom.smooth, (c, v) -> c.zoom.smooth = v),
-								new BoolOption("Scroll To Zoom", "Scroll while zoomed to zoom further in or out.",
-										c -> c.zoom.scrollZoom, (c, v) -> c.zoom.scrollZoom = v)),
+								new ButtonOption("Waypoint List", "All waypoints for this server or world. Keys: B to add, U for the list.",
+										"Open List", () -> mc.gui.setScreen(new WaypointListScreen(screen))),
+								new BoolOption("Show Waypoints", "Draw waypoints over the world, visible through walls.",
+										c -> c.waypoints.enabled, (c, v) -> c.waypoints.enabled = v),
+								new BoolOption("Death Waypoint", "Marks where you die, puts the coordinates in chat, and counts down until your dropped items despawn.",
+										c -> c.waypoints.deathWaypoints, (c, v) -> c.waypoints.deathWaypoints = v)),
+
+				new Page("Gear", true)
+						.group("Armor HUD",
+								new BoolOption("Armor HUD", "Your armor next to the hotbar, with a warning when a piece is about to break.",
+										c -> c.armorHud.enabled, (c, v) -> c.armorHud.enabled = v),
+								new EnumOption<>("Durability", "How armor durability is shown.",
+										DurabilityDisplay.values(), e -> e.label, c -> c.armorHud.durabilityDisplay, (c, v) -> c.armorHud.durabilityDisplay = v))
+						.group("Tools",
+								new BoolOption("Durability Warning", "A red icon and a sound when a hotbar item is about to break.",
+										c -> c.durability.warningEnabled, (c, v) -> c.durability.warningEnabled = v),
+								new BoolOption("Stop Before Breaking", "Diamond and netherite tools and weapons stop working when nearly broken. Hold Left Alt to use them anyway.",
+										c -> c.durability.stopEnabled, (c, v) -> c.durability.stopEnabled = v))
+						.group("Slot Lock",
+								new BoolOption("Slot Lock", "Press N over a slot to lock it: its item can't be dropped, moved or thrown until you unlock it. Saved per server.",
+										c -> c.slotLock.enabled, (c, v) -> c.slotLock.enabled = v),
+								new ButtonOption("Unlock All Here", "Removes every slot lock on this server or world.",
+										"Unlock All", com.nevin.twizkit.feature.SlotLock::clearHere)),
+
+				new Page("Items", true)
+						.group("Item List & Recipes",
+								new BoolOption("Item List", "A searchable list of every item next to your inventory and crafting table. Click an item to see how to make it.",
+										c -> c.recipes.enabled, (c, v) -> c.recipes.enabled = v),
+								SliderOption.ofInt("Width", "The most columns the item list may use. It sits against the right edge of the screen.",
+										3, 20, 1, v -> SliderOption.plain(v) + " columns", c -> c.recipes.maxColumns, (c, v) -> c.recipes.maxColumns = v))
+						.group("Find Item",
+								new BoolOption("Chest Memory", "Remembers what's in the chests, barrels, shulker boxes and ender chest you open, so you can search for items. Press H to search.",
+										c -> c.helpers.chestMemory, (c, v) -> c.helpers.chestMemory = v),
+								new ButtonOption("Find Item", "Search the containers you've opened on this server or world. Key: H.",
+										"Search", () -> mc.gui.setScreen(new ChestSearchScreen(screen))),
+								new ButtonOption("Forget Chests Here", "Clears the remembered containers for this server or world.",
+										"Forget All", com.nevin.twizkit.feature.ChestMemory::forgetHere)),
 
 				new Page("Food", true)
 						.group(null,
@@ -116,29 +165,14 @@ public final class Pages {
 								new BoolOption("Exhaustion Bar", "A faint bar behind the hunger bar showing how close you are to losing hunger. Singleplayer only.",
 										c -> c.food.exhaustionUnderlay, (c, v) -> c.food.exhaustionUnderlay = v)),
 
-				new Page("Tools", true)
-						.group("Durability",
-								new BoolOption("Durability Warning", "A red icon and a sound when a hotbar item is about to break.",
-										c -> c.durability.warningEnabled, (c, v) -> c.durability.warningEnabled = v),
-								new BoolOption("Stop Before Breaking", "Diamond and netherite tools and weapons stop working when nearly broken. Hold Left Alt to use them anyway.",
-										c -> c.durability.stopEnabled, (c, v) -> c.durability.stopEnabled = v))
-						.group("Slot Lock",
-								new BoolOption("Slot Lock", "Press N over a slot to lock it: its item can't be dropped, moved or thrown until you unlock it. Saved per server.",
-										c -> c.slotLock.enabled, (c, v) -> c.slotLock.enabled = v),
-								new ButtonOption("Unlock All Here", "Removes every slot lock on this server or world.",
-										"Unlock All", com.nevin.twizkit.feature.SlotLock::clearHere))
-						.group("Recipes",
-								new BoolOption("Item List", "A searchable list of every item next to your inventory and crafting table. Click an item to see how to make it.",
-										c -> c.recipes.enabled, (c, v) -> c.recipes.enabled = v)),
-
-				new Page("Waypoints", true)
+				new Page("Zoom", true)
 						.group(null,
-								new ButtonOption("Waypoint List", "All waypoints for this server or world. Keys: B to add, U for the list.",
-										"Open List", () -> mc.gui.setScreen(new WaypointListScreen(screen))),
-								new BoolOption("Show Waypoints", "Draw waypoints over the world, visible through walls.",
-										c -> c.waypoints.enabled, (c, v) -> c.waypoints.enabled = v),
-								new BoolOption("Death Waypoint", "Marks where you die, and puts the coordinates in chat.",
-										c -> c.waypoints.deathWaypoints, (c, v) -> c.waypoints.deathWaypoints = v)),
+								new SliderOption("Zoom Amount", "How far the zoom key (C) zooms in.",
+										1, 10, 0.5, SliderOption::times, c -> c.zoom.initialZoom, (c, v) -> c.zoom.initialZoom = v),
+								new BoolOption("Smooth Zoom", "Zoom glides in and out. Off: instant.",
+										c -> c.zoom.smooth, (c, v) -> c.zoom.smooth = v),
+								new BoolOption("Scroll To Zoom", "Scroll while zoomed to zoom further in or out.",
+										c -> c.zoom.scrollZoom, (c, v) -> c.zoom.scrollZoom = v)),
 
 				new Page("Chat", true)
 						.group(null,
@@ -151,37 +185,36 @@ public final class Pages {
 								new ButtonOption("Text Formatter", "Colours, gradients, fonts and symbols for chat and /nick. Also the Aa button in chat.",
 										"Open", () -> mc.gui.setScreen(new TextFormatterScreen(screen)))),
 
-				new Page("Other", true)
-						.group(null,
-								new ButtonOption("Keybinds", "TwizKit's keys are under \"TwizKit\" in Controls.",
-										"Open Controls", () -> mc.gui.setScreen(new KeyBindsScreen(screen, mc.options))),
-								new ButtonOption("Extra Keys", "Give any action one or two more keys or mouse buttons, like sprint on both Ctrl and a side mouse button.",
-										"Set Up", () -> mc.gui.setScreen(new ExtraKeysScreen(screen))))
-						.group("Loading & Servers",
-								new BoolOption("Animated Loading Screens", "TwizKit's loading screens instead of the Mojang logo, for startup, resource packs, joining and saving.",
-										c -> c.loading.startup, (c, v) -> c.loading.startup = v),
+				new Page("Servers", true)
+						.group("Server List",
 								new BoolOption("Live Server Status", "The multiplayer list re-checks servers by itself, so you don't have to press Refresh after a restart.",
 										c -> c.serverList.autoRefresh, (c, v) -> c.serverList.autoRefresh = v),
 								new BoolOption("Online Alert", "A pop-up and a ding when a server that was down comes back online.",
 										c -> c.serverList.alert, (c, v) -> c.serverList.alert = v))
-						.group("Server Helpers",
-								new BoolOption("Tabbed-Out Alerts", "While Minecraft is in the background: your taskbar flashes and Windows shows a notification if you take damage, get low on health, are mentioned in chat, or the server is about to restart.",
-										c -> c.helpers.awayAlerts, (c, v) -> c.helpers.awayAlerts = v),
-								new BoolOption("Restart Countdown", "Spots restart warnings in chat and shows a countdown on screen, with a ding at 1 minute and 10 seconds. Move it in HUD Layout.",
+						.group("While Playing",
+								new BoolOption("Restart Countdown", "Spots restart warnings in chat, boss bars and titles and shows a countdown on screen, with a ding at 1 minute and 10 seconds. Move it in HUD Layout.",
 										c -> c.helpers.restartCountdown, (c, v) -> c.helpers.restartCountdown = v),
-								new BoolOption("Chest Memory", "Remembers what's in the chests, barrels, shulker boxes and ender chest you open, so you can search for items. Press H to search.",
-										c -> c.helpers.chestMemory, (c, v) -> c.helpers.chestMemory = v),
-								new ButtonOption("Find Item", "Search the containers you've opened on this server or world. Key: H.",
-										"Search", () -> mc.gui.setScreen(new ChestSearchScreen(screen))),
-								new ButtonOption("Forget Chests Here", "Clears the remembered containers for this server or world.",
-										"Forget All", com.nevin.twizkit.feature.ChestMemory::forgetHere))
-						.group("Screenshots",
+								new BoolOption("Tabbed-Out Alerts", "While Minecraft is in the background: your taskbar flashes and Windows shows a notification if you take damage, get low on health, are mentioned in chat, or the server is about to restart.",
+										c -> c.helpers.awayAlerts, (c, v) -> c.helpers.awayAlerts = v)),
+
+				new Page("Screenshots", true)
+						.group(null,
 								new ButtonOption("Screenshot Gallery", "Browse, copy, crop and delete your screenshots. Key: F7.",
 										"Open Gallery", () -> mc.gui.setScreen(new ScreenshotGalleryScreen(screen))),
 								new BoolOption("Copy To Clipboard", "After F2, the picture is also put on the clipboard, ready to paste into Discord.",
 										c -> c.screenshots.autoCopy, (c, v) -> c.screenshots.autoCopy = v),
 								new BoolOption("Preview Card", "A small preview of a new screenshot in the corner.",
-										c -> c.screenshots.preview, (c, v) -> c.screenshots.preview = v))
+										c -> c.screenshots.preview, (c, v) -> c.screenshots.preview = v)),
+
+				new Page("Other", true)
+						.group("Keys",
+								new ButtonOption("Keybinds", "TwizKit's keys are under \"TwizKit\" in Controls.",
+										"Open Controls", () -> mc.gui.setScreen(new KeyBindsScreen(screen, mc.options))),
+								new ButtonOption("Extra Keys", "Give any action one or two more keys or mouse buttons, like sprint on both Ctrl and a side mouse button.",
+										"Set Up", () -> mc.gui.setScreen(new ExtraKeysScreen(screen))))
+						.group("Loading Screens",
+								new BoolOption("Animated Loading Screens", "TwizKit's loading screens instead of the Mojang logo, for startup, resource packs, joining and saving.",
+										c -> c.loading.startup, (c, v) -> c.loading.startup = v))
 		));
 		pages.add(soundPage(true));
 		pages.add(soundPage(false));

@@ -136,10 +136,12 @@ public final class WaypointRenderer {
 			String distance = s.distance() >= 1000 ? String.format("%.1fkm", s.distance() / 1000.0) : (int) s.distance() + "m";
 			g.text(font, distance, -font.width(distance) / 2, below, 0xFFE0E0E0, true);
 		}
-		if (c.namesAlways || aimedAt) {
-			int nw = font.width(w.name);
+		// a death spot with items still on the ground always shows its countdown
+		if (c.namesAlways || aimedAt || (w.death && w.itemTicks > 0)) {
+			String name = w.displayName();
+			int nw = font.width(name);
 			g.fill(-nw / 2 - 2, -half - 13, nw / 2 + 2, -half - 2, 0x90000000);
-			g.text(font, w.name, -nw / 2, -half - 11, 0xFFFFFFFF, false);
+			g.text(font, name, -nw / 2, -half - 11, 0xFFFFFFFF, false);
 		}
 		g.pose().popMatrix();
 	}

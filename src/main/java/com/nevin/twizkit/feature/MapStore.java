@@ -31,7 +31,10 @@ public final class MapStore {
 	public static final int REGION = 512;
 	private static final int MAX_LOADED = 48;
 	/** Regions kept only as small zoomed-out copies (64 KB each). */
-	private static final int MAX_LOD = 3000;
+	private static final int MAX_LOD = 1000;
+	/** Region uploads allowed per frame, so opening the map or exploring doesn't stall a frame. */
+	private static final int UPLOADS_PER_FRAME = 3;
+	private static int uploadsLeft = UPLOADS_PER_FRAME;
 	public static final int LOD = 128;
 	private static final long SAVE_EVERY_MS = 30_000;
 	private static final Path ROOT = FabricLoader.getInstance().getConfigDir().resolve(TwizKit.ID + "-map");
@@ -49,6 +52,17 @@ public final class MapStore {
 		volatile boolean loading;
 		boolean dirty;
 		boolean textureDirty = true;
+		/** The part of the region changed since the last upload (block coordinates inside it). */
+		int dirtyX0 = 0, dirtyZ0 = 0, dirtyX1 = REGION, dirtyZ1 = REGION;
+		long lodMadeAt;
+		boolean uploadedOnce;
+
+		/** The whole region needs uploading again. */
+		void wholeDirty() {
+			dirtyX0 = dirtyZ0 = 0;
+			dirtyX1 = dirtyZ1 = REGION;
+			textureDirty = true;
+		}
 		long lastUsed;
 		@Nullable TextureResources texture;
 		 Identifier textureId;
@@ -131,7 +145,7 @@ public final class MapStore {
 					}
 				}
 				region.pixels = pixels;
-				region.textureDirty = true;
+				region.wholeDirty();
 				region.lodDirty = true;
 				region.loading = false;
 			});
@@ -191,10 +205,28 @@ public final class MapStore {
 		}
 		int ox = Math.floorMod(cx * 16, REGION);
 		int oz = Math.floorMod(cz * 16, REGION);
+		boolean changed = false;
+		for (int z = 0; z < 16 && !changed; z++) {
+			changed = !java.util.Arrays.equals(argb, z * 16, z * 16 + 16, pixels, (oz + z) * REGION + ox, (oz + z) * REGION + ox + 16);
+		}
+		if (!changed) {
+			return;
+		}
 		for (int z = 0; z < 16; z++) {
 			System.arraycopy(argb, z * 16, pixels, (oz + z) * REGION + ox, 16);
 		}
 		region.dirty = true;
+		if (!region.textureDirty) {
+			region.dirtyX0 = ox;
+			region.dirtyZ0 = oz;
+			region.dirtyX1 = ox + 16;
+			region.dirtyZ1 = oz + 16;
+		} else {
+			region.dirtyX0 = Math.min(region.dirtyX0, ox);
+			region.dirtyZ0 = Math.min(region.dirtyZ0, oz);
+			region.dirtyX1 = Math.max(region.dirtyX1, ox + 16);
+			region.dirtyZ1 = Math.max(region.dirtyZ1, oz + 16);
+		}
 		region.textureDirty = true;
 		region.lodDirty = true;
 	}
@@ -278,6 +310,11 @@ public final class MapStore {
 	// ---------------------------------------------------------------- textures for the world map screen
 
 	/** The region's texture, made or refreshed from its pixels; null while it's still loading. */
+	/** Call once per frame before drawing regions. */
+	public static void beginFrame() {
+		uploadsLeft = UPLOADS_PER_FRAME;
+	}
+
 	public static @Nullable Identifier texture(Minecraft mc, Region region) {
 		int[] pixels = region.pixels;
 		if (pixels == null) {
@@ -290,21 +327,40 @@ public final class MapStore {
 			region.textureId = Identifier.fromNamespaceAndPath(TwizKit.ID, "map/" + (textureCounter++));
 			mc.getTextureManager().registerProvider(region.textureId, new ExternalTextureProvider(region.texture));
 			region.textureDirty = true;
+			region.dirtyX0 = region.dirtyZ0 = 0;
+			region.dirtyX1 = region.dirtyZ1 = REGION;
+			region.uploadedOnce = false;
 		}
 		if (region.textureDirty) {
+			if (uploadsLeft <= 0) {
+				// enough uploads this frame: show it next frame (or the old picture meanwhile)
+				return region.uploadedOnce ? region.textureId : null;
+			}
+			uploadsLeft--;
 			region.textureDirty = false;
+			MapPerf.regionUploads++;
 			if (upload == null) {
 				upload = MemoryUtil.memAlloc(REGION * REGION * 4);
 			}
-			ByteBuffer buf = upload;
-			buf.clear();
-			for (int argb : pixels) {
-				buf.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
+			// only the changed part of the region
+			int x0 = Math.clamp(region.dirtyX0, 0, REGION), z0 = Math.clamp(region.dirtyZ0, 0, REGION);
+			int x1 = Math.clamp(region.dirtyX1, x0, REGION), z1 = Math.clamp(region.dirtyZ1, z0, REGION);
+			if (x1 > x0 && z1 > z0) {
+				ByteBuffer buf = upload;
+				buf.clear();
+				for (int z = z0; z < z1; z++) {
+					int row = z * REGION;
+					for (int x = x0; x < x1; x++) {
+						int argb = pixels[row + x];
+						buf.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
+					}
+				}
+				buf.flip();
+				RenderSystem.getDevice().createCommandEncoder().writeToTexture(region.texture.texture(), buf, 0, 0, x0, z0, x1 - x0, z1 - z0);
 			}
-			buf.flip();
-			RenderSystem.getDevice().createCommandEncoder().writeToTexture(region.texture.texture(), buf, 0, 0, 0, 0, REGION, REGION);
+			region.uploadedOnce = true;
 		}
-		return region.textureId;
+		return region.uploadedOnce ? region.textureId : null;
 	}
 
 	private static void releaseFull(Minecraft mc, Region region) {
@@ -313,7 +369,8 @@ public final class MapStore {
 			region.texture.close();
 			region.texture = null;
 		}
-		region.textureDirty = true;
+		region.wholeDirty();
+		region.uploadedOnce = false;
 	}
 
 	private static void release(Minecraft mc, Region region) {
@@ -344,7 +401,7 @@ public final class MapStore {
 				}
 			}
 			live.dirty = true;
-			live.textureDirty = true;
+			live.wholeDirty();
 			live.lodDirty = true;
 			return;
 		}
@@ -371,7 +428,9 @@ public final class MapStore {
 	/** The small copy's texture, made from the full pixels when they change. */
 	public static @Nullable Identifier lodTexture(Minecraft mc, Region region) {
 		int[] pixels = region.pixels;
-		if ((region.lod == null || region.lodDirty) && pixels != null && !region.loading) {
+		long nowMs = System.currentTimeMillis();
+		if ((region.lod == null || (region.lodDirty && nowMs - region.lodMadeAt > 2000)) && pixels != null && !region.loading) {
+			region.lodMadeAt = nowMs;
 			region.lod = shrink(pixels);
 			region.lodDirty = false;
 			if (region.lodTexture != null) {
