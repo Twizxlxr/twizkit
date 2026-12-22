@@ -30,18 +30,26 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 - Durability guard: stops you using a diamond or netherite tool or weapon that's about to break (hold Left Alt to override)
 - Slot lock: lock items so they can't be dropped or moved (press N over a slot)
 - Recipe viewer: search any item and see how to craft, smelt, smith or brew it (vanilla recipes)
+- Shulker box preview: point at a shulker box to see everything inside, slot by slot
+
+**Maps**
+- Minimap: round or square, 4 to 12 chunks across, north-up or turning smoothly with you, with an adjustable border and Z to zoom. It only shows the surface (or, in the Nether, the floor at your height): no cave maps, mobs or items
+- Full-screen world map (M) that remembers everywhere you explore: drag, zoom, right-click for a waypoint, and see the biome under your mouse
+- Colours from the blocks' real textures (and your resource pack) with biome tints, hill shading and see-through water, darker at night
+- Import your existing Xaero World Map data
+- Nearby players' faces on both maps (only players the server already shows you), and your own marker as an arrow, cross, plus or dot in any size
+- Portal Memory: remembers which Nether portals you used and where they lead, and shows the matching Nether or Overworld spot under your mouse
+- Trail: a faint line of where you've walked this session
 
 **World**
-- Surface-only minimap in vanilla map colours (round or square, north-up or turning with you, Z to zoom), with your waypoints. No caves or mobs, so it's fine on any server
-- Full-screen world map (M) that remembers everywhere you explore: drag, zoom, right-click for a waypoint. Can import your existing Xaero World Map data
+- Waypoints with in-world markers, plus an automatic death waypoint that counts down until your dropped items despawn
 - Look-at info: what block or mob you're looking at, with extra details
-- Waypoints with in-world markers, plus an automatic death waypoint
 - Zoom with smooth scrolling and a second zoom level
 
 **Server helpers**
 - Find Item (H): remembers what's in the chests, barrels, shulker boxes and ender chest you open, and finds items again with a marker on the right chest
-- Restart countdown: spots restart warnings in chat and counts down on screen
-- Tabbed-out alerts: your taskbar flashes and Windows notifies you if you take damage, are mentioned in chat or the server is about to restart while Minecraft is in the background
+- Restart countdown: spots restart warnings in chat, boss bars and titles and counts down on screen
+- Tabbed-out alerts: your taskbar flashes and Windows notifies you if you take damage, get low on health, are mentioned in chat or the server is about to restart while Minecraft is in the background
 
 **Loading and servers**
 - Dark animated loading screens instead of the Mojang logo, each with its own look: a spinning ring at startup and on resource pack reloads, a signal pulse while connecting, little grass blocks building up while a world loads, with drifting particles, a progress bar and tips
@@ -55,6 +63,9 @@ Open the settings with **J** (or from Mod Menu, or the "TwizKit..." button in Op
 
 **Sound**
 - A volume slider for every mob and world sound group, with search
+
+**Controls**
+- Extra Keys: give any action one or two more keys or mouse buttons
 
 **Screenshots**
 - F2 preview card with copy to clipboard, a gallery, a viewer and cropping
@@ -85,7 +96,7 @@ All keys can be changed under TwizKit in Controls.
 
 Requires Minecraft 26.4.1 or newer and Fabric Loader 0.20.1 or newer. Put the jar in your `mods` folder. Mod Menu is optional.
 
-Settings are saved in `config/twizkit.json` and waypoints in `config/twizkit-waypoints.json`.
+Settings are saved in `config/twizkit.json`, waypoints in `config/twizkit-waypoints.json` and the explored map in `config/twizkit-map`.
 
 ## Building
 
@@ -123,7 +134,7 @@ TwizKit's code is written from scratch, but many of its features are modelled on
 - [uku's Armor HUD](https://modrinth.com/mod/ukus-armor-hud): armor HUD and durability warning
 - [JEI](https://modrinth.com/mod/jei): recipe viewer
 - [Jade](https://modrinth.com/mod/jade): look-at info
-- [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap): waypoints
+- [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap): waypoints and maps
 - [Essential](https://modrinth.com/mod/essential): screenshot system
 - [Vanilla Tweaks](https://vanillatweaks.net): sound groups
 - [Sodium](https://modrinth.com/mod/sodium): settings screen style

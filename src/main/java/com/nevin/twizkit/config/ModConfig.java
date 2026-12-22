@@ -497,7 +497,7 @@ public class ModConfig {
 		public boolean rotate = false;
 		/** Remember explored areas for the full-screen world map. */
 		public boolean worldMap = true;
-		/** Size on screen in GUI pixels. */
+		/** Size on screen in GUI pixels: 16 per chunk shown, set in chunks. */
 		public int size = 96;
 		/** Thickness of the minimap's border, in GUI pixels (0 = none). */
 		public int border = 1;
@@ -524,6 +524,8 @@ public class ModConfig {
 		public boolean awayAlerts = true;
 		public boolean restartCountdown = true;
 		public boolean chestMemory = true;
+		/** A grid of what's inside in shulker box tooltips. */
+		public boolean shulkerPreview = true;
 	}
 
 	public static class Misc {

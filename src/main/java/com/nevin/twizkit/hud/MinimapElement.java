@@ -4,17 +4,21 @@ import com.nevin.twizkit.config.ModConfig;
 import com.nevin.twizkit.feature.ChestMemory;
 import com.nevin.twizkit.feature.Minimap;
 import com.nevin.twizkit.feature.Waypoints;
+import com.nevin.twizkit.mixin.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import org.joml.Matrix3x2f;
 
 /** The minimap on the HUD: top right by default, movable in the HUD editor. */
 public class MinimapElement extends HudElement {
 	public static final MinimapElement INSTANCE = new MinimapElement();
 	/** Size on screen, in GUI pixels (set in HUD settings). */
 	private static int size() {
-		return Math.clamp(cfg().size, 64, 192);
+		return Minimap.sizePixels();
 	}
 
 	private MinimapElement() {
@@ -60,12 +64,14 @@ public class MinimapElement extends HudElement {
 			g.centeredText(mc.font, Component.literal("No map here"), S / 2, S / 2 - 4, 0xFF8A909C);
 			return;
 		}
-		double px = mc.player.getX();
-		double pz = mc.player.getZ();
-		float yaw = mc.player.getYRot();
+		// where you are this frame, not at the last tick, so the map glides instead of stepping
+		float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+		var here = mc.player.getPosition(partial);
+		double px = here.x;
+		double pz = here.z;
+		float yaw = mc.player.getViewYRot(partial);
 		int border = Math.clamp(cfg().border, 0, 4);
-		// the round border is part of the picture, in texture pixels
-		Minimap.updateTexture(mc, px, pz, yaw, rotate, round, border * (float) Minimap.SIZE / S);
+		Minimap.updateTexture(mc, px, pz);
 		if (!round) {
 			// soft shadow and a frame as thick as set
 			g.fill(1, 1, S + 2 + border, S + 2 + border, 0x50000000);
@@ -73,9 +79,10 @@ public class MinimapElement extends HudElement {
 				g.fill(-border, -border, S + border, S + border, 0xFF0E0F12);
 			}
 		}
-		g.blit(GuiPipeline.TEXTURED, Minimap.TEXTURE, 0, 0, 0, 0, S, S, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, Minimap.SIZE, Minimap.dayNightTint(mc));
+		drawMap(g, mc, px, pz, rotate ? yaw : 180, S, round, border);
 
-		float toGui = S / (float) Minimap.SIZE;
+		// the map's own pixels are GUI pixels
+		float toGui = 1;
 		float radius = S / 2F;
 		float c = S / 2F;
 		String dimension = Waypoints.currentDimension(mc);
@@ -90,8 +97,10 @@ public class MinimapElement extends HudElement {
 			if (round ? tx * tx + ty * ty > (radius - 3) * (radius - 3) : Math.abs(tx) > radius - 2 || Math.abs(ty) > radius - 2) {
 				continue;
 			}
-			int dx = Math.round(c + tx), dy = Math.round(c + ty);
-			g.fill(dx, dy, dx + 1, dy + 1, 0xC0FFE27A);
+			g.pose().pushMatrix();
+			g.pose().translate(c + tx - 0.5F, c + ty - 0.5F);
+			g.fill(0, 0, 1, 1, 0xC0FFE27A);
+			g.pose().popMatrix();
 		}
 
 		// waypoints, your death spots and a Find Item chest, kept on the rim when they're off the map
@@ -119,15 +128,18 @@ public class MinimapElement extends HudElement {
 				if (other == mc.player || other.isInvisibleTo(mc.player)) {
 					continue;
 				}
-				float[] o = Minimap.toMap(px, pz, other.getX(), other.getZ(), yaw, rotate);
+				var at = other.getPosition(partial);
+				float[] o = Minimap.toMap(px, pz, at.x, at.z, yaw, rotate);
 				float tx = o[0] * toGui, ty = o[1] * toGui;
 				float limit = radius - face / 2F - 2;
 				if (round ? tx * tx + ty * ty > limit * limit : Math.abs(tx) > limit || Math.abs(ty) > limit) {
 					continue;
 				}
-				int fx = Math.round(c + tx - face / 2F), fy = Math.round(c + ty - face / 2F);
-				g.fill(fx - 1, fy - 1, fx + face + 1, fy + face + 1, 0xFF000000);
-				net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, other.getSkin(), fx, fy, face);
+				g.pose().pushMatrix();
+				g.pose().translate(c + tx - face / 2F, c + ty - face / 2F);
+				g.fill(-1, -1, face + 1, face + 1, 0xFF000000);
+				net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, other.getSkin(), 0, 0, face);
+				g.pose().popMatrix();
 			}
 		}
 
@@ -176,10 +188,44 @@ public class MinimapElement extends HudElement {
 			y = Math.clamp(y, -limit, limit);
 		}
 		int size = outside ? 1 : 2;
-		int dx = Math.round(c + x);
-		int dy = Math.round(c + y);
-		g.fill(dx - size - 1, dy - size - 1, dx + size + 1, dy + size + 1, 0xFF000000);
-		g.fill(dx - size, dy - size, dx + size, dy + size, color);
+		g.pose().pushMatrix();
+		g.pose().translate(c + x, c + y);
+		g.fill(-size - 1, -size - 1, size + 1, size + 1, 0xFF000000);
+		g.fill(-size, -size, size, size, color);
+		g.pose().popMatrix();
+	}
+
+	/** The map picture, turned so that yaw is up (180 = north up), as a square or a circle with its border. */
+	private static void drawMap(GuiGraphicsExtractor g, Minecraft mc, double px, double pz, float yaw, int S, boolean round, int border) {
+		float turn = (float) Math.toRadians(yaw + 180);
+		float sin = -Mth.sin(turn), cos = Mth.cos(turn);
+		float c = S / 2F;
+		float u = Minimap.inTexture(px), v = Minimap.inTexture(pz);
+		float perPixel = Minimap.blocksPerPixel() / Minimap.TEXTURE_SIZE;
+		int tint = Minimap.dayNightTint(mc);
+		if (!com.nevin.twizkit.hooks.Hooks.isOk("GuiGraphicsExtractorAccessor")) {
+			// without the hook: a plain square, turned and cut off at the edges
+			g.enableScissor(0, 0, S, S);
+			g.pose().pushMatrix();
+			g.pose().translate(c, c);
+			g.pose().rotate(-turn);
+			float scale = 1 / (perPixel * Minimap.TEXTURE_SIZE);
+			g.pose().scale(scale, scale);
+			int T = Minimap.TEXTURE_SIZE;
+			g.blit(GuiPipeline.TEXTURED, Minimap.TEXTURE, -T / 2, -T / 2, u * T - T / 2F, v * T - T / 2F, T, T, T, T, T, T, tint);
+			g.pose().popMatrix();
+			g.disableScissor();
+			return;
+		}
+		var state = ((GuiGraphicsExtractorAccessor) g).twizkit$guiRenderState();
+		Matrix3x2f pose = new Matrix3x2f(g.pose());
+		var bounds = MapShape2D.boundsOf(pose, c, c);
+		if (round && border > 0) {
+			state.addGuiElement(new MapShape2D(GuiPipeline.DEFAULT, TextureSetup.noTexture(), pose, c, c, true, 0, 0, 0, 0, 1, 0xFF0E0F12, bounds));
+		}
+		var texture = mc.getTextureManager().getTexture(Minimap.TEXTURE);
+		state.addGuiElement(new MapShape2D(GuiPipeline.TEXTURED, TextureSetup.singleTexture(texture.textureView(), texture.sampler()), pose,
+				c, round ? c - border : c, round, u, v, perPixel, sin, cos, tint, bounds));
 	}
 
 	@Override

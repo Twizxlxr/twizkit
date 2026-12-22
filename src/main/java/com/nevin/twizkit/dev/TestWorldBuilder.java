@@ -170,6 +170,40 @@ public final class TestWorldBuilder {
 						com.nevin.twizkit.config.ConfigManager.get().minimap.rotate = true;
 						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = com.nevin.twizkit.config.ModConfig.MapShape.SQUARE;
 						mc.player.connection.sendCommand("tp @s ~250 ~ ~ 90 30");
+					} else if (t == 180 || t == 184 || t == 188) {
+						mc.player.setYRot(t == 180 ? 180 : t == 184 ? 217 : 225);
+						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = t == 188
+								? com.nevin.twizkit.config.ModConfig.MapShape.ROUND : com.nevin.twizkit.config.ModConfig.MapShape.SQUARE;
+						com.nevin.twizkit.config.ConfigManager.get().minimap.size = 160;
+					} else if (t == 182 || t == 186 || t == 190) {
+						shot(mc, "check_turn_" + Math.round(mc.player.getYRot()));
+					} else if (t == 191) {
+						// the biggest map, zoomed out
+						com.nevin.twizkit.config.ConfigManager.get().minimap.size = 192;
+						com.nevin.twizkit.feature.Minimap.cycleZoom();
+					} else if (t == 194) {
+						shot(mc, "check_size_12");
+						com.nevin.twizkit.feature.Minimap.cycleZoom();
+						com.nevin.twizkit.feature.Minimap.cycleZoom();
+						var box = AuditRunner.filledShulker();
+						mc.gui.setScreen(new com.nevin.twizkit.gui.WorldMapScreen(null) {
+							@Override
+							public boolean isPauseScreen() {
+								return false;
+							}
+
+							@Override
+							public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+								super.extractRenderState(g);
+								g.setTooltipForNextFrame(font, box, 60, 60);
+							}
+						});
+					} else if (t == 196) {
+						shot(mc, "check_shulker");
+						mc.gui.setScreen(null);
+						com.nevin.twizkit.config.ConfigManager.get().minimap.shape = com.nevin.twizkit.config.ModConfig.MapShape.SQUARE;
+						com.nevin.twizkit.config.ConfigManager.get().minimap.size = 96;
+						mc.player.setYRot(90);
 					} else if (t == 200) {
 						shot(mc, "check_edge");
 						mc.player.connection.sendCommand("tp @s ~-97 ~-18 ~50 180 0");

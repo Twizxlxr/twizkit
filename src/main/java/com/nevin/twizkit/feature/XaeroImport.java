@@ -35,7 +35,13 @@ import org.jspecify.annotations.Nullable;
 public final class XaeroImport {
 	private static final Path XAERO = FabricLoader.getInstance().getGameDir().resolve("xaero").resolve("world-map");
 	private static final Pattern REGION_FILE = Pattern.compile("(-?\\d+)_(-?\\d+)\\.zip");
-	private static final String DONE_MARKER = ".xaero-imported";
+	/** Left in the map folder after an import; the first one was before the colours were redone in 1.10.5. */
+	private static final String OLD_MARKER = ".xaero-imported";
+	private static final String DONE_MARKER = ".xaero-imported-2";
+
+	/** One region's colours, and the biome of each block as a place in the names (-1 for unknown). */
+	public record Decoded(int[] colors, List<String> biomes, int[] biomeAt) {
+	}
 	/** Per block id: [map colour id, colour, texture colour before tint, biome tint kind (1 grass, 2 foliage), from texture 1/0]. */
 	private static final Map<String, int[]> COLORS = new HashMap<>();
 
@@ -113,6 +119,12 @@ public final class XaeroImport {
 		}
 	}
 
+	/** Imported before, with the old colours: importing again redoes the parts not visited since. */
+	public static boolean recolour() {
+		Minecraft mc = Minecraft.getInstance();
+		return mc.level != null && Files.exists(MapStore.folderFor(SlotLock.context(), Waypoints.currentDimension(mc)).resolve(OLD_MARKER));
+	}
+
 	/** Is there Xaero map data here that hasn't been imported yet? */
 	public static boolean available() {
 		Minecraft mc = Minecraft.getInstance();
@@ -147,6 +159,8 @@ public final class XaeroImport {
 		int done = 0;
 		int imported = 0;
 		try {
+			Path folder = MapStore.folderFor(context, dimension);
+			boolean recolour = Files.exists(folder.resolve(OLD_MARKER));
 			List<Path> files;
 			try (Stream<Path> list = Files.list(source)) {
 				files = list.filter(p -> REGION_FILE.matcher(p.getFileName().toString()).matches()).toList();
@@ -156,18 +170,21 @@ public final class XaeroImport {
 				m.matches();
 				int rx = Integer.parseInt(m.group(1));
 				int rz = Integer.parseInt(m.group(2));
-				int[] colors = readZip(zip);
-				if (colors != null) {
-					MapStore.importRegion(context, dimension, rx, rz, colors);
+				Decoded region = readRegion(zip);
+				if (region != null) {
+					boolean[] replace = addBiomes(folder, rx, rz, region);
+					MapStore.importRegion(context, dimension, rx, rz, region.colors(), recolour ? replace : null);
 					imported++;
 				}
 				done++;
 				status = "Importing Xaero map: " + done + " / " + files.size();
 			}
 			if (imported > 0) {
-				Path marker = MapStore.folderFor(context, dimension).resolve(DONE_MARKER);
+				Path marker = folder.resolve(DONE_MARKER);
 				Files.createDirectories(marker.getParent());
 				Files.writeString(marker, "Imported " + imported + " regions from " + source);
+				// put what's around you back on top of the imported picture
+				Minecraft.getInstance().execute(Minimap::forgetChunks);
 			}
 			status = "Xaero map imported: " + imported + " regions";
 			TwizKit.LOGGER.info("Imported {} Xaero map regions from {}", imported, source);
@@ -180,7 +197,33 @@ public final class XaeroImport {
 		}
 	}
 
+	/** Remembers the biomes where none is known, and returns which blocks those were (not mapped since 1.10.5). */
+	private static boolean[] addBiomes(Path folder, int rx, int rz, Decoded region) {
+		boolean[] unknown = new boolean[MapStore.REGION * MapStore.REGION];
+		for (int z = 0; z < MapStore.REGION; z += 4) {
+			for (int x = 0; x < MapStore.REGION; x += 4) {
+				int wx = rx * MapStore.REGION + x, wz = rz * MapStore.REGION + z;
+				if (BiomeMap.get(folder, wx, wz) != null) {
+					continue;
+				}
+				for (int dz = 0; dz < 4; dz++) {
+					java.util.Arrays.fill(unknown, (z + dz) * MapStore.REGION + x, (z + dz) * MapStore.REGION + x + 4, true);
+				}
+				int biome = region.biomeAt()[z * MapStore.REGION + x];
+				if (biome >= 0 && biome < region.biomes().size() && region.biomes().get(biome).contains(":")) {
+					BiomeMap.put(folder, wx, wz, region.biomes().get(biome));
+				}
+			}
+		}
+		return unknown;
+	}
+
 	public static int @Nullable [] readZip(Path zip) {
+		Decoded region = readRegion(zip);
+		return region == null ? null : region.colors();
+	}
+
+	public static @Nullable Decoded readRegion(Path zip) {
 		try (ZipInputStream in = new ZipInputStream(new BufferedInputStream(Files.newInputStream(zip)))) {
 			ZipEntry entry;
 			while ((entry = in.getNextEntry()) != null) {
@@ -201,7 +244,7 @@ public final class XaeroImport {
 	 * 4x4 chunks (a byte with x and z), each chunk either -1 or 16x16 pixels, each pixel a flags int followed by
 	 * the block (from a palette or as NBT), heights, overlays (like water) and the biome.
 	 */
-	static int @Nullable [] decode(InputStream raw) throws IOException {
+	static @Nullable Decoded decode(InputStream raw) throws IOException {
 		DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
 		int first = in.read();
 		if (first != 255) {
@@ -309,7 +352,7 @@ public final class XaeroImport {
 				}
 			}
 		}
-		return out;
+		return new Decoded(out, biomes, biomeAt);
 	}
 
 	/**

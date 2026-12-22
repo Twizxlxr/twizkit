@@ -148,11 +148,11 @@ public final class BlockTextureColors {
 		return n == 0 ? new int[] {0, 0, 0, 0} : new int[] {r, g, b, n};
 	}
 
-	/** A grey (tinted) texture times its tint, a little brighter, as tinted blocks look lit in game. */
+	/** A grey (tinted) texture times its tint. */
 	public static int multiply(int rgb, int tint) {
-		int r = Math.min(255, (rgb >> 16 & 255) * (tint >> 16 & 255) * 5 / (255 * 4));
-		int g = Math.min(255, (rgb >> 8 & 255) * (tint >> 8 & 255) * 5 / (255 * 4));
-		int b = Math.min(255, (rgb & 255) * (tint & 255) * 5 / (255 * 4));
+		int r = Math.min(255, (rgb >> 16 & 255) * (tint >> 16 & 255) / 255);
+		int g = Math.min(255, (rgb >> 8 & 255) * (tint >> 8 & 255) / 255);
+		int b = Math.min(255, (rgb & 255) * (tint & 255) / 255);
 		return r << 16 | g << 8 | b;
 	}
 

@@ -70,7 +70,7 @@ public class WorldMapScreen extends Screen {
 	private java.util.List<Button> buttons() {
 		java.util.List<Button> list = new java.util.ArrayList<>();
 		int x = width - 6;
-		String[] labels = XaeroImport.available() ? new String[] {"Close", "Centre", "Import Xaero Map"} : new String[] {"Close", "Centre"};
+		String[] labels = XaeroImport.available() ? new String[] {"Close", "Centre", XaeroImport.recolour() ? "Redo Xaero Import" : "Import Xaero Map"} : new String[] {"Close", "Centre"};
 		for (String label : labels) {
 			int w = font.width(label) + 10;
 			x -= w;
@@ -122,6 +122,12 @@ public class WorldMapScreen extends Screen {
 		float s = scale();
 		String zoomText = s >= 1 ? Math.round(s) + "x" : "1:" + Math.round(1 / s);
 		String cursor = String.format(Locale.ROOT, "X %d   Z %d      Zoom %s", (int) Math.floor(worldX(mx)), (int) Math.floor(worldZ(my)), zoomText);
+		// the biome under the mouse
+		String biome = my > 24 && my < height - 18
+				? com.nevin.twizkit.feature.BiomeMap.nameAt(minecraft, (int) Math.floor(worldX(mx)), (int) Math.floor(worldZ(my))) : null;
+		if (biome != null) {
+			cursor += "      " + biome;
+		}
 		String other = com.nevin.twizkit.feature.PortalMemory.otherSide(Waypoints.currentDimension(minecraft), worldX(mx), worldZ(my));
 		if (other != null) {
 			cursor += "      \u2192 " + other;
@@ -255,7 +261,7 @@ public class WorldMapScreen extends Screen {
 				g.fill(x - 5, y - 5, x + 5, y + 5, 0xFF000000);
 				net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, other.getSkin(), x - 4, y - 4, 8);
 				if (Math.abs(mx - x) <= 5 && Math.abs(my - y) <= 5) {
-					hoverName = other.getName().getString() + "  (" + (int) other.distanceTo(minecraft.player) + "m)";
+					hoverName = other.getName().getString() + "  (" + (int) other.distanceTo(minecraft.player) + "m)" + in(other);
 					hx = x;
 					hy = y;
 				}
@@ -265,6 +271,11 @@ public class WorldMapScreen extends Screen {
 		int px = screenX(minecraft.player.getX());
 		int py = screenY(minecraft.player.getZ());
 		com.nevin.twizkit.hud.PlayerArrow.draw(g, px, py, minecraft.player.getYRot() + 180, com.nevin.twizkit.hud.PlayerArrow.minimapSize() + 3);
+		if (hoverName == null && Math.abs(mx - px) <= 6 && Math.abs(my - py) <= 6) {
+			hoverName = "You" + in(minecraft.player);
+			hx = px;
+			hy = py;
+		}
 		if (hoverName != null) {
 			int w = font.width(hoverName) + 8;
 			// to the left of the marker when it wouldn't fit on the right
@@ -272,6 +283,12 @@ public class WorldMapScreen extends Screen {
 			g.fill(left, hy - 6, left + w, hy + 7, 0xE0101216);
 			g.text(font, Component.literal(hoverName), left + 4, hy - 3, 0xFFFFFFFF);
 		}
+	}
+
+	/** " · Biome" for where someone is, or nothing when it isn't known. */
+	private static String in(net.minecraft.world.entity.Entity entity) {
+		String biome = com.nevin.twizkit.feature.BiomeMap.nameAt(entity);
+		return biome == null ? "" : "  \u00b7  " + biome;
 	}
 
 	private static float brightness(int argb) {

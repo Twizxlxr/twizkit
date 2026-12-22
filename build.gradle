@@ -35,6 +35,8 @@ loom {
 			client()
 			name = "Test World Check"
 			vmArg "-Dtwizkit.testworld=check"
+			// -PcheckDir=... runs it in its own folder, so it can run alongside the audit
+			runDir project.findProperty("checkDir") ?: "run"
 			programArgs "--graphicsBackend", "opengl", "--width", "1600", "--height", "900"
 		}
 		// "gradlew runTestWorld": builds "TwizKit Test World" in run/saves.

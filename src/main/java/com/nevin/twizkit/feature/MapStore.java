@@ -118,7 +118,7 @@ public final class MapStore {
 		folder = next;
 	}
 
-	private static @Nullable Path currentDir() {
+	static @Nullable Path currentDir() {
 		if (folder == null) {
 			return null;
 		}
@@ -305,6 +305,7 @@ public final class MapStore {
 				saveRegion(region);
 			}
 		}
+		IO.execute(BiomeMap::save);
 	}
 
 	// ---------------------------------------------------------------- textures for the world map screen
@@ -387,16 +388,17 @@ public final class MapStore {
 	}
 
 	/**
-	 * Adds imported map colours for a region, only where nothing is mapped yet. Merges into the loaded region if
+	 * Adds imported map colours for a region, only where nothing is mapped yet (or, to recolour, wherever the pixel
+	 * is marked in {@code replace}). Merges into the loaded region if
 	 * it's open for this server/world and dimension, otherwise into the file. Called from the import thread.
 	 */
-	public static synchronized void importRegion(String context, String dimension, int rx, int rz, int[] imported) {
+	public static synchronized void importRegion(String context, String dimension, int rx, int rz, int[] imported, boolean @Nullable [] replace) {
 		String target = context + "|" + dimension;
 		Region live = target.equals(folder) ? regions.get(key(rx, rz)) : null;
 		if (live != null && live.pixels != null && !live.loading) {
 			int[] pixels = live.pixels;
 			for (int i = 0; i < pixels.length; i++) {
-				if (pixels[i] == 0) {
+				if (pixels[i] == 0 || (replace != null && replace[i] && imported[i] != 0)) {
 					pixels[i] = imported[i];
 				}
 			}
@@ -408,7 +410,7 @@ public final class MapStore {
 		Path path = file(folderFor(context, dimension), rx, rz);
 		int[] pixels = read(path);
 		for (int i = 0; i < pixels.length; i++) {
-			if (pixels[i] == 0) {
+			if (pixels[i] == 0 || (replace != null && replace[i] && imported[i] != 0)) {
 				pixels[i] = imported[i];
 			}
 		}

@@ -502,6 +502,7 @@ public final class AuditRunner {
 					}
 					TwizKit.LOGGER.info("SELFTEST trail: {} points -> {}", trail, trail >= 3 ? "PASS" : "FAIL");
 					TwizKit.LOGGER.info("PERF {}", com.nevin.twizkit.feature.MapPerf.summary());
+					shulkerAndBiomeTests(mc);
 					int colour = com.nevin.twizkit.feature.Minimap.debugColorAt(sx, sz);
 					ConfigManager.get().minimap.marker = com.nevin.twizkit.config.ModConfig.MarkerStyle.ARROW;
 					ConfigManager.get().minimap.markerSize = 7;
@@ -551,6 +552,57 @@ public final class AuditRunner {
 	}
 
 	/** Decodes the Xaero region files in run/xaero-sample and stitches them into one preview picture. */
+	static net.minecraft.world.item.ItemStack filledShulker() {
+		var items = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
+		var all = new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.OAK_LOG, net.minecraft.world.item.Items.BREAD,
+				net.minecraft.world.item.Items.ENDER_PEARL, net.minecraft.world.item.Items.DIAMOND_PICKAXE, net.minecraft.world.item.Items.TORCH, net.minecraft.world.item.Items.GOLD_INGOT};
+		for (int i = 0; i < 27; i++) {
+			var item = all[i % all.length];
+			items.add(i % 5 == 3 ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(item, Math.min(1 + i * 2, item.getDefaultMaxStackSize())));
+		}
+		var box = new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.SHULKER_BOX);
+		box.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(items));
+		return box;
+	}
+
+	private static void shulkerAndBiomeTests(Minecraft mc) {
+		var box = filledShulker();
+		var image = box.getTooltipImage();
+		int lines = box.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player, net.minecraft.world.item.TooltipFlag.NORMAL).size();
+		boolean empty = new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.SHULKER_BOX).getTooltipImage().isEmpty();
+		ConfigManager.get().helpers.shulkerPreview = false;
+		int vanilla = box.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player, net.minecraft.world.item.TooltipFlag.NORMAL).size();
+		ConfigManager.get().helpers.shulkerPreview = true;
+		boolean ok = image.isPresent() && image.get() instanceof com.nevin.twizkit.feature.ContainerTooltip t && t.items().size() == 27
+				&& t.items().get(3).isEmpty() && t.items().get(4).is(net.minecraft.world.item.Items.DIAMOND_PICKAXE) && empty && vanilla > lines;
+		TwizKit.LOGGER.info("SELFTEST shulker preview: lines {} (vanilla {}), empty box plain={} -> {}", lines, vanilla, empty, ok ? "PASS" : "FAIL");
+
+		int x = mc.player.getBlockX(), z = mc.player.getBlockZ();
+		String live = com.nevin.twizkit.feature.BiomeMap.nameAt(mc, x, z);
+		var dir = com.nevin.twizkit.feature.MapStore.folderFor(com.nevin.twizkit.feature.SlotLock.context(), com.nevin.twizkit.feature.Waypoints.currentDimension(mc));
+		String saved = com.nevin.twizkit.feature.BiomeMap.get(dir, x, z);
+		String far = com.nevin.twizkit.feature.BiomeMap.nameAt(mc, x + 100000, z);
+		TwizKit.LOGGER.info("SELFTEST biome under mouse: live={} saved={} unexplored={} -> {}", live, saved, far, live != null && saved != null && far == null ? "PASS" : "FAIL");
+
+		// flat ground against Xaero's own sums: texture average times tint, times 0.5 + 0.2 + 0.6667 * 0.8 * 0.88388
+		StringBuilder report = new StringBuilder();
+		int worst = 0;
+		for (var block : new net.minecraft.world.level.block.Block[] {net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.DIRT_PATH,
+				net.minecraft.world.level.block.Blocks.DEEPSLATE, net.minecraft.world.level.block.Blocks.STONE_BRICKS, net.minecraft.world.level.block.Blocks.SAND,
+				net.minecraft.world.level.block.Blocks.GRASS_BLOCK, net.minecraft.world.level.block.Blocks.OAK_LEAVES, net.minecraft.world.level.block.Blocks.OAK_PLANKS}) {
+			int plain = com.nevin.twizkit.feature.BlockTextureColors.plain(block.defaultBlockState());
+			int ours = com.nevin.twizkit.feature.MapShading.land(plain, 70, 70, 70, 70);
+			int theirs = 0;
+			for (int shift = 16; shift >= 0; shift -= 8) {
+				int c = Math.min(255, (int) ((plain >> shift & 255) * 1.1714F));
+				theirs |= c << shift;
+				worst = Math.max(worst, Math.abs(c - (ours >> shift & 255)));
+			}
+			report.append(String.format(" %s #%06x/#%06x", block.getName().getString(), ours & 0xFFFFFF, theirs));
+		}
+		TwizKit.LOGGER.info("SELFTEST map colours against Xaero's formula:{} -> {}", report, worst <= 2 ? "PASS" : "FAIL");
+	}
+
 	private static void xaeroSample(Minecraft mc) {
 		java.nio.file.Path dir = mc.gameDirectory.toPath().resolve("xaero-sample");
 		if (!java.nio.file.Files.isDirectory(dir)) {

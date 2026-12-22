@@ -9,7 +9,12 @@ import net.minecraft.world.level.material.MapColor;
  * it while deep water darkens. Used by the minimap, the world map and the Xaero import alike.
  */
 public final class MapShading {
-	private static final int WATER = MapColor.WATER.col;
+	/** How bright flat ground is next to the block's texture: a bit lighter, as sunlit blocks look in game. */
+	public static final float FLAT = 1.17F;
+	/** The usual water tint, for when the biome isn't known. */
+	private static final int WATER_TINT = 0x3F76E4;
+	/** How much of what you see of water is the water itself rather than the ground under it. */
+	private static final float WATER_OPACITY = 0.7F;
 	private static final int SNOW = MapColor.SNOW.col;
 
 	private MapShading() {
@@ -41,14 +46,13 @@ public final class MapShading {
 	/** A land pixel: colour (RGB) at height h, with the heights to the north, west and north-west. */
 	public static int land(int rgb, int h, int north, int west, int northWest) {
 		float slope = (h - north) + (h - west) + 0.5F * (h - northWest);
-		float shade = 0.9F + Math.clamp(slope, -5F, 5F) * 0.07F;
+		float shade = FLAT + (slope > 0 ? Math.min(slope, 5F) * 0.04F : Math.max(slope, -5F) * 0.09F);
 		if (rgb == SNOW) {
 			// snow stays bright white on flat ground; only slopes get shadows
-			return scale(rgb, Math.min(1F, shade + 0.1F));
+			return scale(rgb, Math.min(1F, shade - FLAT + 1F));
 		}
-		// higher ground a little lighter, low ground a little darker
-		shade += Math.clamp((h - 64) / 400F, -0.05F, 0.06F);
-		return scale(rgb, shade);
+		// ground below sea level a little darker
+		return scale(rgb, shade * Math.clamp(h / 63F, 0.9F, 1F));
 	}
 
 	/** Map colour for grass in a biome, from the biome's grass tint. */
@@ -67,21 +71,17 @@ public final class MapShading {
 	}
 
 	/**
-	 * A water pixel: the ground colour under it (RGB, or -1 if unknown), the depth in blocks, and the biome's
-	 * water tint (-1 for plain map blue), so swamps look murky and warm oceans bright.
+	 * A water pixel: the water's texture in the biome's water tint (-1 for the usual blue), see-through over the
+	 * ground colour under it (RGB, or -1 if unknown), which gets darker with depth in blocks.
 	 */
 	public static int water(int floorRgb, int depth, int waterTint) {
-		int d = Math.max(1, depth);
-		float darkness = 1.0F - Math.min(d, 14) * 0.035F;
-		int base = waterTint < 0 ? WATER : mix(WATER, waterTint, 0.75F) & 0xFFFFFF;
-		int water = scale(base, darkness);
+		int texture = BlockTextureColors.enabled() ? BlockTextureColors.look(net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()).raw() : -1;
+		int water = BlockTextureColors.multiply(texture < 0 ? 0xB1B1B1 : texture, waterTint < 0 ? WATER_TINT : waterTint);
 		if (floorRgb < 0) {
-			return water;
+			return 0xFF000000 | water;
 		}
-		// shallow water over a light floor (sand) is lighter blue; it stays blue rather than taking the floor's hue
-		float luma = (0.299F * (floorRgb >> 16 & 255) + 0.587F * (floorRgb >> 8 & 255) + 0.114F * (floorRgb & 255)) / 255F;
-		float clear = Math.clamp(0.6F - d * 0.1F, 0F, 0.6F);
-		int shallow = mix(water, 0xFF8CC8FF, luma * 0.7F);
-		return mix(water, shallow, clear);
+		// each block of water takes a step of light away from the ground
+		int floor = scale(floorRgb, FLAT * (24 - Math.clamp(depth, 1, 15)) / 24F);
+		return mix(floor, water, WATER_OPACITY);
 	}
 }

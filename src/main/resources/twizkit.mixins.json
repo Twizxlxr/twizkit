@@ -27,6 +27,7 @@
 		"FoodDataAccessor",
 		"GameModeSwitcherScreenMixin",
 		"GameRendererMixin",
+		"GuiGraphicsExtractorAccessor",
 		"HudInvoker",
 		"HudMixin",
 		"ItemStackMixin",

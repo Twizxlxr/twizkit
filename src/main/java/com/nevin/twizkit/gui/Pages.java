@@ -84,8 +84,9 @@ public final class Pages {
 										c -> c.minimap.enabled, (c, v) -> c.minimap.enabled = v),
 								new EnumOption<>("Shape", "Round or square.",
 										ModConfig.MapShape.values(), e -> e.label, c -> c.minimap.shape, (c, v) -> c.minimap.shape = v),
-								SliderOption.ofInt("Size", "How big the minimap is on screen.",
-										64, 192, 8, v -> (int) v + " px", c -> c.minimap.size, (c, v) -> c.minimap.size = v),
+								SliderOption.ofInt("Size", "How many chunks the minimap shows from side to side. More chunks make it bigger on screen. Zooming out (Z) shows twice as many.",
+										com.nevin.twizkit.feature.Minimap.MIN_CHUNKS, com.nevin.twizkit.feature.Minimap.MAX_CHUNKS, 1, v -> (int) v + " chunks",
+										c -> com.nevin.twizkit.feature.Minimap.sizeChunks(), (c, v) -> c.minimap.size = v * 16),
 								SliderOption.ofInt("Border", "How thick the dark edge around the minimap is. 0: no border.",
 										0, 4, 1, v -> (int) v + " px", c -> c.minimap.border, (c, v) -> c.minimap.border = v),
 								new BoolOption("Turn With You", "The map turns so the way you face is always up. Off: north is always up.",
@@ -146,6 +147,9 @@ public final class Pages {
 										c -> c.recipes.enabled, (c, v) -> c.recipes.enabled = v),
 								SliderOption.ofInt("Width", "The most columns the item list may use. It sits against the right edge of the screen.",
 										3, 20, 1, v -> SliderOption.plain(v) + " columns", c -> c.recipes.maxColumns, (c, v) -> c.recipes.maxColumns = v))
+						.group("Tooltips",
+								new BoolOption("Shulker Box Preview", "Point at a shulker box in any inventory to see everything inside it, slot by slot.",
+										c -> c.helpers.shulkerPreview, (c, v) -> c.helpers.shulkerPreview = v))
 						.group("Find Item",
 								new BoolOption("Chest Memory", "Remembers what's in the chests, barrels, shulker boxes and ender chest you open, so you can search for items. Press H to search.",
 										c -> c.helpers.chestMemory, (c, v) -> c.helpers.chestMemory = v),

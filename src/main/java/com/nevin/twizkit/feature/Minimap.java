@@ -24,12 +24,18 @@ import org.lwjgl.system.MemoryUtil;
 /**
  * A surface-only minimap in vanilla map colours: no caves, no mobs. Each loaded chunk's colours are worked
  * out from the top block (shaded by height like a held map) and kept, refreshing a few chunks per tick.
- * Every frame the visible part is drawn into one small texture, turned and cut to a circle as set.
+ * They go into one fixed, north-up texture with a pixel per block; the HUD slides and turns that picture, so
+ * blocks keep their shape at every angle.
  */
 public final class Minimap {
-	/** Texture size in pixels. */
-	public static final int SIZE = 128;
-	/** Blocks per texture pixel at each zoom level. */
+	/** The minimap's size setting, in chunks shown from side to side at the normal zoom (a block is one GUI pixel). */
+	public static final int MIN_CHUNKS = 4, MAX_CHUNKS = 12;
+	/** Chunks along each side of the texture: the biggest map zoomed out and turned (272 blocks each way), plus room to walk. */
+	private static final int TEXTURE_CHUNKS = 36;
+	public static final int TEXTURE_SIZE = TEXTURE_CHUNKS * 16;
+	/** How far you can walk from the texture's middle before it's moved along with you, in blocks. */
+	private static final int SLACK = 10;
+	/** Blocks per GUI pixel at each zoom level. */
 	private static final float[] ZOOMS = {0.5F, 1F, 2F};
 	private static final int UNKNOWN = 0xFF1A1C21;
 	private static final int REFRESH_MS = 5000;
@@ -40,18 +46,16 @@ public final class Minimap {
 	}
 
 	private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<ChunkColors> chunks = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
-	/** Goes up whenever a chunk's colours really change, so the picture is only redrawn when needed. */
-	private static int chunkVersion;
-	/** What the picture was last drawn for: position (in quarter pixels), turn, zoom, shape and chunk version. */
-	private static long drawnX = Long.MIN_VALUE, drawnZ, drawnYaw;
-	private static int drawnZoom, drawnVersion;
-	private static boolean drawnRound, drawnRotate;
-	private static float drawnRing = -1;
-	/** Per texture pixel for the round shape: 0 outside, 1 the ring, 2 inside. */
-	private static byte[] roundMask;
-	/** The chunk looked up last, as drawing goes along a row. */
-	private static long lastKey = Long.MIN_VALUE;
-	private static @Nullable ChunkColors lastChunk;
+	/** Chunks whose colours changed since they were last put in the texture. */
+	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet changed = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+	/** The whole texture needs filling again. */
+	private static boolean allChanged = true;
+	/** Which chunk each part of the texture holds. The texture wraps around, so walking only replaces the far edge. */
+	private static final long[] held = new long[TEXTURE_CHUNKS * TEXTURE_CHUNKS];
+	/** The texture's north-west chunk. */
+	private static int originX, originZ;
+	/** Saved regions that were still loading when the texture was filled. */
+	private static final java.util.List<MapStore.Region> waitingFor = new java.util.ArrayList<>();
 	private static @Nullable ClientLevel cachedFor;
 	private static @Nullable TextureResources texture;
 	private static @Nullable ByteBuffer pixels;
@@ -66,7 +70,17 @@ public final class Minimap {
 
 	/** Blocks shown from the centre to the edge. */
 	public static float radiusBlocks() {
-		return SIZE / 2F * ZOOMS[zoom];
+		return sizePixels() / 2F * ZOOMS[zoom];
+	}
+
+	/** The size setting in chunks. */
+	public static int sizeChunks() {
+		return Math.clamp(Math.round(ConfigManager.get().minimap.size / 16F), MIN_CHUNKS, MAX_CHUNKS);
+	}
+
+	/** The minimap's size on screen, in GUI pixels. */
+	public static int sizePixels() {
+		return sizeChunks() * 16;
 	}
 
 	public static float blocksPerPixel() {
@@ -100,8 +114,8 @@ public final class Minimap {
 	 * The top block of a column: from the height map under open sky, or in roofed dimensions the floor below
 	 * your level (out of any rock you're in, then down through air). MIN_VALUE when the chunk isn't loaded.
 	 */
-	private static int surface(ClientLevel level, int x, int z) {
-		if (!level.hasChunk(x >> 4, z >> 4)) {
+	static int surface(ClientLevel level, int x, int z) {
+		if (!loaded(level, x >> 4, z >> 4)) {
 			return Integer.MIN_VALUE;
 		}
 		if (!roofed(level)) {
@@ -120,13 +134,17 @@ public final class Minimap {
 		return y;
 	}
 
+	/** Whether the server has really sent this chunk (level.hasChunk always says yes on the client). */
+	private static boolean loaded(ClientLevel level, int cx, int cz) {
+		return level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) != null;
+	}
+
 	// ---------------------------------------------------------------- colours per chunk
 
 	public static void tick(Minecraft mc) {
 		ClientLevel level = mc.level;
 		if (level != cachedFor) {
-			chunks.clear();
-			chunkChanged();
+			forgetChunks();
 			cachedFor = level;
 		}
 		boolean record = ConfigManager.get().minimap.worldMap;
@@ -158,10 +176,10 @@ public final class Minimap {
 					long key = ChunkPos.pack(cx, cz);
 					ChunkColors cached = chunks.get(key);
 					// fill in missing chunks quickly after joining; refresh old ones gently
-					if (cached == null && level.hasChunk(cx, cz)) {
+					if (cached == null && loaded(level, cx, cz)) {
 						budget = Math.max(budget, 32);
 					}
-					if ((cached == null || now - cached.made() > REFRESH_MS) && level.hasChunk(cx, cz)) {
+					if ((cached == null || now - cached.made() > REFRESH_MS) && loaded(level, cx, cz)) {
 						if (done > 0 && System.nanoTime() > deadline) {
 							budget = done;
 							break;
@@ -171,9 +189,10 @@ public final class Minimap {
 							boolean same = cached != null && java.util.Arrays.equals(cached.argb(), colors);
 							chunks.put(key, new ChunkColors(same ? cached.argb() : colors, now));
 							if (!same) {
-								chunkChanged();
+								changed.add(key);
 								if (record) {
 									MapStore.putChunk(cx, cz, colors);
+									BiomeMap.putChunk(level, cx, cz);
 								}
 							}
 						}
@@ -190,7 +209,6 @@ public final class Minimap {
 		if (chunks.size() > 2000) {
 			int keep = reach + 8;
 			chunks.keySet().removeIf(key -> Math.abs(ChunkPos.getX(key) - centre.x()) > keep || Math.abs(ChunkPos.getZ(key) - centre.z()) > keep);
-			chunkChanged();
 		}
 	}
 
@@ -304,110 +322,121 @@ public final class Minimap {
 	/** Tests: redraw every chunk from scratch. */
 	public static void forgetChunks() {
 		chunks.clear();
-		chunkChanged();
-	}
-
-	private static void chunkChanged() {
-		chunkVersion++;
-		lastKey = Long.MIN_VALUE;
-		lastChunk = null;
+		changed.clear();
+		allChanged = true;
 	}
 
 	public static int debugColorAt(int x, int z) {
-		return colorAt(x, z);
-	}
-
-	private static int colorAt(int x, int z) {
-		long key = ChunkPos.pack(x >> 4, z >> 4);
-		ChunkColors chunk;
-		if (key == lastKey) {
-			chunk = lastChunk;
-		} else {
-			chunk = chunks.get(key);
-			lastKey = key;
-			lastChunk = chunk;
-		}
+		ChunkColors chunk = chunks.get(ChunkPos.pack(x >> 4, z >> 4));
 		return chunk == null ? UNKNOWN : chunk.argb()[(z & 15) * 16 + (x & 15)];
 	}
 
 	// ---------------------------------------------------------------- the picture
 
+	/** Where a world position is in the texture, 0 to 1 (it wraps around past the edges). */
+	public static float inTexture(double at) {
+		double blocks = at % TEXTURE_SIZE;
+		return (float) ((blocks < 0 ? blocks + TEXTURE_SIZE : blocks) / TEXTURE_SIZE);
+	}
+
 	/**
-	 * Draws the visible area into the texture: centred on you, turned so you face up when rotating, and cut to
-	 * a circle for the round shape (with a thin ring).
+	 * Keeps the texture around you up to date: a new edge when you've walked far enough, otherwise only the
+	 * chunks whose colours changed. Turning, zooming and small steps don't touch it.
 	 */
-	public static void updateTexture(Minecraft mc, double px, double pz, float yaw, boolean rotate, boolean round, float ring) {
+	public static void updateTexture(Minecraft mc, double px, double pz) {
 		long started = System.nanoTime();
 		MapPerf.minimapFrames++;
-		float bpp0 = blocksPerPixel();
-		long qx = (long) Math.floor(px / (bpp0 * 0.25));
-		long qz = (long) Math.floor(pz / (bpp0 * 0.25));
-		long qyaw = rotate ? Math.round(yaw * 2) : 0;
-		if (texture != null && qx == drawnX && qz == drawnZ && qyaw == drawnYaw && zoom == drawnZoom && round == drawnRound
-				&& rotate == drawnRotate && chunkVersion == drawnVersion && ring == drawnRing) {
-			// nothing moved and no colours changed: the picture from last time is still right
-			MapPerf.minimapFrameNanos += System.nanoTime() - started;
-			return;
-		}
-		drawnX = qx;
-		drawnZ = qz;
-		drawnYaw = qyaw;
-		drawnZoom = zoom;
-		drawnRound = round;
-		drawnRotate = rotate;
-		drawnVersion = chunkVersion;
-		if (ring != drawnRing) {
-			roundMask = null;
-		}
-		drawnRing = ring;
-		MapPerf.minimapRebuilds++;
-		if (roundMask == null) {
-			roundMask = new byte[SIZE * SIZE];
-			float h = SIZE / 2F;
-			for (int j = 0; j < SIZE; j++) {
-				for (int i = 0; i < SIZE; i++) {
-					float ox = i + 0.5F - h, oy = j + 0.5F - h;
-					float d = (float) Math.sqrt(ox * ox + oy * oy);
-					roundMask[j * SIZE + i] = (byte) (d > h ? 0 : d > h - ring ? 1 : 2);
-				}
-			}
-		}
 		if (texture == null) {
-			NativeImage blank = new NativeImage(SIZE, SIZE, true);
-			texture = TextureResources.from2dImage(() -> "TwizKit minimap", blank);
+			NativeImage blank = new NativeImage(TEXTURE_SIZE, TEXTURE_SIZE, true);
+			texture = TextureResources.from2dImage(() -> "TwizKit minimap", blank,
+					RenderSystem.getSamplerCache().getRepeat(com.mojang.renderpearl.api.textures.FilterMode.NEAREST));
 			mc.getTextureManager().registerProvider(TEXTURE, new ExternalTextureProvider(texture));
 			blank.close();
-			pixels = MemoryUtil.memAlloc(SIZE * SIZE * 4);
+			pixels = MemoryUtil.memAlloc(TEXTURE_SIZE * TEXTURE_SIZE * 4);
+			allChanged = true;
 		}
-		float bpp = blocksPerPixel();
-		float sin = rotate ? Mth.sin((float) Math.toRadians(yaw)) : 0;
-		float cos = rotate ? Mth.cos((float) Math.toRadians(yaw)) : 1;
-		float half = SIZE / 2F;
-		ByteBuffer buf = pixels;
-		buf.clear();
-		for (int j = 0; j < SIZE; j++) {
-			for (int i = 0; i < SIZE; i++) {
-				float ox = (i + 0.5F - half);
-				float oy = (j + 0.5F - half);
-				int argb;
-				byte mask = roundMask[j * SIZE + i];
-				if (round && mask == 0) {
-					argb = 0;
-				} else if (round && mask == 1) {
-					argb = 0xFF0E0F12;
-				} else {
-					// screen offset to world offset: up on the map is the way you face when rotating, north otherwise.
-					// facing yaw: forward = (-sin, cos), right = (-cos, -sin); screen right is +ox, screen down is +oy
-					float wx = rotate ? -cos * ox + sin * oy : ox;
-					float wz = rotate ? -sin * ox - cos * oy : oy;
-					argb = colorAt(Mth.floor(px + wx * bpp), Mth.floor(pz + wz * bpp));
+		double half = TEXTURE_SIZE / 2.0;
+		if (Math.abs(px - originX * 16.0 - half) > SLACK || Math.abs(pz - originZ * 16.0 - half) > SLACK) {
+			originX = (int) Math.round(px / 16) - TEXTURE_CHUNKS / 2;
+			originZ = (int) Math.round(pz / 16) - TEXTURE_CHUNKS / 2;
+			for (int cz = originZ; cz < originZ + TEXTURE_CHUNKS; cz++) {
+				for (int cx = originX; cx < originX + TEXTURE_CHUNKS; cx++) {
+					if (held[slot(cx, cz)] != ChunkPos.pack(cx, cz)) {
+						changed.add(ChunkPos.pack(cx, cz));
+					}
 				}
-				buf.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
 			}
 		}
-		buf.flip();
-		RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.texture(), buf, 0, 0, 0, 0, SIZE, SIZE);
+		// saved areas that have finished loading since
+		if (waitingFor.removeIf(region -> !region.loading)) {
+			allChanged = true;
+		}
+		if (allChanged || changed.size() > 200) {
+			allChanged = false;
+			waitingFor.clear();
+			for (int cz = originZ; cz < originZ + TEXTURE_CHUNKS; cz++) {
+				for (int cx = originX; cx < originX + TEXTURE_CHUNKS; cx++) {
+					int slot = slot(cx, cz);
+					putPixels(cx, cz, (slot / TEXTURE_CHUNKS * 16 * TEXTURE_SIZE + slot % TEXTURE_CHUNKS * 16) * 4, TEXTURE_SIZE * 4);
+					held[slot] = ChunkPos.pack(cx, cz);
+				}
+			}
+			upload(0, 0, TEXTURE_SIZE);
+			MapPerf.minimapRebuilds++;
+		} else {
+			for (long key : changed) {
+				int cx = ChunkPos.getX(key);
+				int cz = ChunkPos.getZ(key);
+				if (cx >= originX && cz >= originZ && cx < originX + TEXTURE_CHUNKS && cz < originZ + TEXTURE_CHUNKS) {
+					int slot = slot(cx, cz);
+					putPixels(cx, cz, 0, 16 * 4);
+					upload(slot % TEXTURE_CHUNKS * 16, slot / TEXTURE_CHUNKS * 16, 16);
+					held[slot] = key;
+				}
+			}
+		}
+		changed.clear();
 		MapPerf.minimapFrameNanos += System.nanoTime() - started;
+	}
+
+	/** Where a chunk goes in the texture. */
+	private static int slot(int cx, int cz) {
+		return Math.floorMod(cz, TEXTURE_CHUNKS) * TEXTURE_CHUNKS + Math.floorMod(cx, TEXTURE_CHUNKS);
+	}
+
+	private static void upload(int x, int y, int size) {
+		pixels.position(0).limit(size * size * 4);
+		RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.texture(), pixels, 0, 0, x, y, size, size);
+		pixels.clear();
+	}
+
+	/** One chunk's colours into the buffer: freshly mapped, else as saved for the world map, else blank. */
+	private static void putPixels(int cx, int cz, int offset, int stride) {
+		ChunkColors chunk = chunks.get(ChunkPos.pack(cx, cz));
+		int[] from = chunk == null ? null : chunk.argb();
+		int start = 0, row = 16;
+		if (from == null && ConfigManager.get().minimap.worldMap) {
+			MapStore.Region region = MapStore.region(cx >> 5, cz >> 5);
+			if (region.loading) {
+				if (!waitingFor.contains(region)) {
+					waitingFor.add(region);
+				}
+			} else {
+				from = region.pixels;
+				row = MapStore.REGION;
+				start = (cz & 31) * 16 * row + (cx & 31) * 16;
+			}
+		}
+		for (int z = 0; z < 16; z++) {
+			int at = offset + z * stride;
+			for (int x = 0; x < 16; x++, at += 4) {
+				int argb = from == null ? UNKNOWN : from[start + z * row + x];
+				if (argb == 0) {
+					argb = UNKNOWN;
+				}
+				pixels.put(at, (byte) (argb >> 16)).put(at + 1, (byte) (argb >> 8)).put(at + 2, (byte) argb).put(at + 3, (byte) (argb >>> 24));
+			}
+		}
 	}
 
 	/**
